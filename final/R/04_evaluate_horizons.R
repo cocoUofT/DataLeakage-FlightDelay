@@ -78,18 +78,18 @@ theme_viz <- theme_minimal(base_size = 11) +
         legend.title = element_blank(), plot.title.position = "plot", strip.text = element_text(face = "bold", hjust = 0))
 hx <- function(h) factor(horizon_label(h), levels = horizon_label(HORIZONS))
 m_plot <- metrics %>% filter(set %in% c("base", "rotation")) %>%
-  mutate(x = hx(horizon), series = paste0(MODEL[model], ifelse(set == "rotation", " + aircraft rotation", " (midway clean predictors)")))
+  mutate(x = hx(horizon), series = paste0(MODEL[model], ifelse(set == "rotation", " + aircraft rotation", " (clean predictors without rotation)")))
 oracle <- metrics %>% filter(set == "oracle") %>% mutate(x = hx(horizon))
-cols <- setNames(rep(SERIES, each = 2), c(paste0(MODEL, " (midway clean predictors)"), paste0(MODEL, " + aircraft rotation"))[c(1, 3, 2, 4)])
+cols <- setNames(rep(SERIES, each = 2), c(paste0(MODEL, " (clean predictors without rotation)"), paste0(MODEL, " + aircraft rotation"))[c(1, 3, 2, 4)])
 p1 <- ggplot(m_plot, aes(x, AP, color = series, linetype = series, group = series)) +
   geom_errorbar(aes(ymin = AP_lo, ymax = AP_hi), width = 0, linewidth = 0.5, alpha = 0.6, linetype = "solid", show.legend = FALSE) +
   geom_line(linewidth = 0.8) + geom_point(size = 2.2) +
   geom_point(data = oracle, aes(x, AP), inherit.aes = FALSE, shape = 4, size = 3.2, stroke = 1.1, color = INK) +
   annotate("text", x = hx(120), y = max(oracle$AP), label = "oracle at 2 h (×): rotation + previous\nleg's final arrival (not available)", vjust = -0.4, size = 3, color = INK) +
-  scale_color_manual(values = c("Logistic regression (midway clean predictors)" = SERIES[["lr"]], "Logistic regression + aircraft rotation" = SERIES[["lr"]],
-                                "Random forest (midway clean predictors)" = SERIES[["rf"]], "Random forest + aircraft rotation" = SERIES[["rf"]])) +
-  scale_linetype_manual(values = c("Logistic regression (midway clean predictors)" = "dashed", "Logistic regression + aircraft rotation" = "solid",
-                                   "Random forest (midway clean predictors)" = "dashed", "Random forest + aircraft rotation" = "solid")) +
+  scale_color_manual(values = c("Logistic regression (clean predictors without rotation)" = SERIES[["lr"]], "Logistic regression + aircraft rotation" = SERIES[["lr"]],
+                                "Random forest (clean predictors without rotation)" = SERIES[["rf"]], "Random forest + aircraft rotation" = SERIES[["rf"]])) +
+  scale_linetype_manual(values = c("Logistic regression (clean predictors without rotation)" = "dashed", "Logistic regression + aircraft rotation" = "solid",
+                                   "Random forest (clean predictors without rotation)" = "dashed", "Random forest + aircraft rotation" = "solid")) +
   guides(color = guide_legend(nrow = 2), linetype = guide_legend(nrow = 2)) +
   scale_y_continuous(expand = expansion(mult = c(0.05, 0.15))) +
   labs(x = "Prediction time (before scheduled departure)", y = "Average precision (95% CI)",
@@ -109,7 +109,7 @@ p2 <- ggplot(g_plot, aes(x, ap_diff, color = variant, group = variant)) +
   geom_point(size = 2.4, position = position_dodge(width = 0.4)) +
   facet_wrap(~ model, ncol = 2) +
   scale_color_manual(values = setNames(c("#1f5fb0", "#9cc0ee"), VAR)) +
-  labs(x = "Prediction time (before scheduled departure)", y = "AP gain over midway clean predictors (95% CI)",
+  labs(x = "Prediction time (before scheduled departure)", y = "AP gain over clean predictors without rotation (95% CI)",
        title = "Inbound-aircraft information helps most near departure; looking further back helps early on") + theme_viz
 ggsave(file.path(RES, "fig_rotation_gain.png"), p2, width = 9.5, height = 4.4, dpi = 200, bg = "white")
 
@@ -144,17 +144,17 @@ bins <- bind_rows(lapply(keys, function(k) { kk <- parse_key(k)
 write_csv(bins, file.path(RES, "horizon_calibration_bins.csv"))
 
 b_plot <- metrics %>% filter(set %in% c("base", "rotation")) %>%
-  mutate(x = hx(horizon), series = paste0(MODEL[model], ifelse(set == "rotation", " + aircraft rotation", " (midway clean predictors)")))
+  mutate(x = hx(horizon), series = paste0(MODEL[model], ifelse(set == "rotation", " + aircraft rotation", " (clean predictors without rotation)")))
 p4 <- ggplot(b_plot, aes(x, Brier, color = series, linetype = series, group = series)) +
   geom_hline(yintercept = unique(metrics$constant_brier), color = "#8f8e88", linetype = "dotted", linewidth = 0.6) +
   annotate("text", x = hx(720), y = unique(metrics$constant_brier), label = "constant reference (training delay rate)",
            hjust = 0, vjust = -0.6, size = 3, color = INK) +
   geom_errorbar(aes(ymin = Brier_lo, ymax = Brier_hi), width = 0, linewidth = 0.5, alpha = 0.6, linetype = "solid", show.legend = FALSE) +
   geom_line(linewidth = 0.8) + geom_point(size = 2.2) +
-  scale_color_manual(values = c("Logistic regression (midway clean predictors)" = SERIES[["lr"]], "Logistic regression + aircraft rotation" = SERIES[["lr"]],
-                                "Random forest (midway clean predictors)" = SERIES[["rf"]], "Random forest + aircraft rotation" = SERIES[["rf"]])) +
-  scale_linetype_manual(values = c("Logistic regression (midway clean predictors)" = "dashed", "Logistic regression + aircraft rotation" = "solid",
-                                   "Random forest (midway clean predictors)" = "dashed", "Random forest + aircraft rotation" = "solid")) +
+  scale_color_manual(values = c("Logistic regression (clean predictors without rotation)" = SERIES[["lr"]], "Logistic regression + aircraft rotation" = SERIES[["lr"]],
+                                "Random forest (clean predictors without rotation)" = SERIES[["rf"]], "Random forest + aircraft rotation" = SERIES[["rf"]])) +
+  scale_linetype_manual(values = c("Logistic regression (clean predictors without rotation)" = "dashed", "Logistic regression + aircraft rotation" = "solid",
+                                   "Random forest (clean predictors without rotation)" = "dashed", "Random forest + aircraft rotation" = "solid")) +
   guides(color = guide_legend(nrow = 2), linetype = guide_legend(nrow = 2)) +
   labs(x = "Prediction time (before scheduled departure)", y = "Brier score (95% CI; lower is better)",
        title = "Probability accuracy improves the same way as ranking as departure approaches") + theme_viz
