@@ -1,6 +1,7 @@
 # Final study, step 3: fit clean models at each prediction time, with and without rotation features.
 #   Train Jan-Apr 2025, predict validation May-Jun 2025 (test period untouched).
-#   Same flights at every horizon: a flight is kept only if complete at ALL horizons.
+#   Same flights at every horizon: a flight is kept only if complete at ALL horizons and if it has every leaked
+#   variable used in steps 06-11 (departure-time weather, DepDelay, TaxiOut), so all evaluations share one sample.
 #   Models: logistic regression (all predictors; hours as natural splines) and random forest with the
 #   clean settings tuned at 2 h (scripts/07_tune_rf.R: mtry 3, min.node.size 300, 500 trees), held fixed.
 #   Feature sets: "base"     midway clean predictors
@@ -41,6 +42,12 @@ if (args[1] == "keep") {
     complete.cases(d[, needed])
   }))
   ids <- prepare(HORIZONS[1])$flight_id[ok]
+  # the leaked variables (departure-time weather, DepDelay, TaxiOut) must exist too, so that clean and leaky
+  # models are evaluated on the same flights in every analysis (see leak_complete_ids in final_helpers.R)
+  airports10 <- readr::read_csv("config/airports.csv", show_col_types = FALSE)$iata
+  leak_ok <- leak_complete_ids(study, readRDS(file.path(FINAL_DATA, "weather.rds")), airports10)
+  message("complete at every horizon: ", length(ids), "; also with all leaked variables: ", sum(ids %in% leak_ok))
+  ids <- intersect(ids, leak_ok)
   saveRDS(ids, file.path(FINAL_DATA, "keep_ids_all_flights.rds"))
   irr <- study$flight_id[irregular_rotation(readRDS(file.path(FINAL_DATA, "legs.rds")), study)]
   reg <- setdiff(ids, irr)

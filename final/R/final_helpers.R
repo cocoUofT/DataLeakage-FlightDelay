@@ -69,3 +69,22 @@ irregular_rotation <- function(legs, study) {
   recent <- pos > 1 & lg$Tail_Number[prev] == study$Tail_Number & (study$dep_sched - lg$dep_sched[prev]) <= ROT_MAX_HOURS * 60
   recent & (lg$arr_sched[prev] > study$dep_sched | lg$Dest[prev] != as.character(study$Origin))
 }
+
+# Flights that have every leaked variable used in the study: the weather at DEPARTURE TIME (latest METAR with
+# valid <= scheduled departure, at most 120 min old) at origin and destination, and DepDelay / TaxiOut.
+# Used in the keep step (03) so that every evaluation - clean models, W and WO, every prediction time, the
+# ablation - uses the same flights (regular population: 80,460 validation flights).
+leak_complete_ids <- function(study, weather, airports10) {
+  SCALE <- 1e8
+  weather <- weather[order(match(weather$iata, airports10), weather$valid_min), ]
+  wk <- match(weather$iata, airports10); wcomp <- wk * SCALE + weather$valid_min
+  has_weather <- function(airport) {
+    qk <- match(as.character(airport), airports10)
+    idx <- findInterval(qk * SCALE + study$dep_sched, wcomp); ok <- idx > 0
+    ok[ok] <- wk[idx[ok]] == qk[ok] & (study$dep_sched[ok] - weather$valid_min[idx[ok]]) <= 120
+    vals <- weather[ifelse(ok, idx, NA), WEATHER_VARS]
+    ok & complete.cases(vals)
+  }
+  ok <- has_weather(study$Origin) & has_weather(study$Dest) & !is.na(study$DepDelay) & !is.na(study$TaxiOut)
+  study$flight_id[ok]
+}
