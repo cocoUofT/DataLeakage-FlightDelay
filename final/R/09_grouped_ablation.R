@@ -14,6 +14,7 @@
 #   Rscript final/R/09_grouped_ablation.R fit <variant>   # drop_schedule drop_history drop_weather
 #                                                        # only_schedule only_history only_weather only_rotation
 #   Rscript final/R/09_grouped_ablation.R report [B]
+#   Rscript final/R/09_grouped_ablation.R fig          # redraw the figure from the saved csv files
 suppressPackageStartupMessages({ library(dplyr); library(tidyr); library(readr); library(splines); library(ranger) })
 source("final/R/final_helpers.R")
 source("proposal/scripts/metrics.R")
@@ -28,6 +29,48 @@ lg <- function(p) qlogis(pmin(pmax(p, 1e-4), 1 - 1e-4))
 GROUPS <- list(schedule = SCHEDULE_VARS, history = HISTORY_VARS, weather = WEATHER_COLS, rotation = ROTATION_VARS)
 GROUP_LABEL <- c(schedule = "Schedule", history = "History rates", weather = "Weather at cutoff", rotation = "Aircraft rotation")
 FULL <- predictors_final(TRUE)
+# figure: AP loss when each group is dropped (left) and AP of each group alone (right)
+make_fig <- function(res, mt, ybar, n) {
+  MODEL_LABEL <- c(lr = "Logistic regression", rf = "Random forest")
+  f1 <- res %>% filter(metric == "AP", block_days == 1) %>%
+    transmute(model = MODEL_LABEL[model], group = GROUP_LABEL[group], value = loss, lo, hi,
+              panel = "AP lost when the group is removed\n(from clean + rotation, 95% CI)")
+  f2 <- mt %>% filter(startsWith(variant, "only_")) %>%
+    transmute(model = MODEL_LABEL[model], group = GROUP_LABEL[sub("only_", "", variant)], value = AP, lo = NA_real_, hi = NA_real_,
+              panel = "AP with the group alone\n(dotted line: no-skill AP = delay rate)")
+  fig <- bind_rows(f1, f2) %>% mutate(group = factor(group, levels = rev(GROUP_LABEL)), model = factor(model, levels = MODEL_LABEL))
+  # both panels share one scale (same span, different start points), as in every compared figure
+  SPAN <- 0.35
+  lims <- data.frame(panel = rep(c(unique(f1$panel), unique(f2$panel)), each = 2),
+                     x = c(-0.01, -0.01 + SPAN, 0.25, 0.25 + SPAN))
+  stopifnot(min(f1$lo) > -0.01, max(f1$hi) < -0.01 + SPAN, min(f2$value, ybar) > 0.25, max(f2$value) < 0.25 + SPAN)
+  pd <- position_dodge(width = 0.55)
+  p <- ggplot(fig, aes(value, group, color = model)) +
+    geom_vline(data = data.frame(panel = unique(f2$panel), x = ybar), aes(xintercept = x), linetype = "dotted", color = "#737373") +
+    geom_vline(data = data.frame(panel = unique(f1$panel), x = 0), aes(xintercept = x), linetype = "dashed", color = "#737373") +
+    geom_errorbar(aes(xmin = lo, xmax = hi), orientation = "y", width = 0.25, linewidth = 0.8, position = pd, na.rm = TRUE) +
+    geom_point(size = 2.8, position = pd) + facet_wrap(~ panel, scales = "free_x") +
+    geom_blank(data = lims, aes(x = x), inherit.aes = FALSE) +
+    scale_x_continuous(breaks = round(seq(-1, 1, by = 0.05), 10), expand = c(0, 0)) +
+    scale_color_manual(values = c("#1b5fa8", "#2f8f5b")) +
+    labs(x = "Average precision", y = NULL, color = NULL, title = "Which legitimate information carries the clean model?",
+         caption = "Both panels share one scale (span 0.35 AP).",
+         subtitle = sprintf("Prediction 2 h before departure; regular-rotation flights, validation May–Jun 2025 (n = %s).",
+                            format(n, big.mark = ","))) +
+    theme_bw(base_size = 13) + theme(legend.position = "bottom", panel.grid.minor = element_blank(),
+                                     strip.text = element_text(face = "bold"), panel.spacing = unit(1.5, "lines"),
+                                     plot.margin = margin(8, 24, 8, 8))
+  ggsave(file.path(OUT, "fig_ablation.png"), p, width = 10.5, height = 4.8, dpi = 240, bg = "white")
+}
+
+# figure only, from the saved results:  Rscript final/R/09_grouped_ablation.R fig
+if (args[1] == "fig") {
+  suppressPackageStartupMessages(library(ggplot2))
+  y <- readRDS(DATA_FILE)$ArrDel15[readRDS(DATA_FILE)$split == "validation"]
+  make_fig(read_csv(file.path(OUT, "ablation_contrasts.csv"), show_col_types = FALSE),
+           read_csv(file.path(OUT, "ablation_metrics.csv"), show_col_types = FALSE), mean(y), length(y))
+  quit(save = "no")
+}
 FIT_VARIANTS <- c(paste0("drop_", c("schedule", "history", "weather")), paste0("only_", names(GROUPS)))
 variant_vars <- function(v) {
   g <- sub("^(drop|only)_", "", v)
@@ -102,28 +145,7 @@ mt <- tibble(key = keys) %>% separate(key, c("model", "variant"), sep = "\\|", r
          AP = pm[paste0("AP|", key)], Brier = pm[paste0("Brier|", key)]) %>% select(-key)
 write_csv(mt, file.path(OUT, "ablation_metrics.csv"))
 
-# figure: AP loss when each group is dropped (left) and AP of each group alone (right)
-MODEL_LABEL <- c(lr = "Logistic regression", rf = "Random forest")
-f1 <- res %>% filter(metric == "AP", block_days == 1) %>%
-  transmute(model = MODEL_LABEL[model], group = GROUP_LABEL[group], value = loss, lo, hi,
-            panel = "AP lost when the group is removed\n(from clean + rotation, 95% CI)")
-f2 <- mt %>% filter(startsWith(variant, "only_")) %>%
-  transmute(model = MODEL_LABEL[model], group = GROUP_LABEL[sub("only_", "", variant)], value = AP, lo = NA_real_, hi = NA_real_,
-            panel = "AP with the group alone\n(dotted line: no-skill AP = delay rate)")
-fig <- bind_rows(f1, f2) %>% mutate(group = factor(group, levels = rev(GROUP_LABEL)), model = factor(model, levels = MODEL_LABEL))
-pd <- position_dodge(width = 0.55)
-p <- ggplot(fig, aes(value, group, color = model)) +
-  geom_vline(data = data.frame(panel = unique(f2$panel), x = mean(yv)), aes(xintercept = x), linetype = "dotted", color = "#737373") +
-  geom_vline(data = data.frame(panel = unique(f1$panel), x = 0), aes(xintercept = x), linetype = "dashed", color = "#737373") +
-  geom_errorbar(aes(xmin = lo, xmax = hi), orientation = "y", width = 0.25, linewidth = 0.8, position = pd, na.rm = TRUE) +
-  geom_point(size = 2.8, position = pd) + facet_wrap(~ panel, scales = "free_x") +
-  scale_color_manual(values = c("#1b5fa8", "#2f8f5b")) +
-  labs(x = "Average precision", y = NULL, color = NULL, title = "Which legitimate information carries the clean model?",
-       subtitle = sprintf("Prediction 2 h before departure; regular-rotation flights, validation May–Jun 2025 (n = %s).",
-                          format(nrow(wide), big.mark = ","))) +
-  theme_bw(base_size = 13) + theme(legend.position = "bottom", panel.grid.minor = element_blank(),
-                                   strip.text = element_text(face = "bold"), panel.spacing = unit(1.5, "lines"))
-ggsave(file.path(OUT, "fig_ablation.png"), p, width = 10.5, height = 4.8, dpi = 240, bg = "white")
+make_fig(res, mt, mean(yv), nrow(wide))
 
 f3 <- function(x) sprintf("%.3f", x); f4 <- function(x) sprintf("%.4f", x)
 cell <- function(mo, v, col) mt[[col]][mt$model == mo & mt$variant == v]
