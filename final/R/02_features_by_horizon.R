@@ -13,8 +13,12 @@
 #                no_prev        no connected previous leg within 36 h (first flight of the rotation)
 #              rot_proj_delay propagates the latest known delay forward through the scheduled legs that
 #              remain, each turn needing at least ROT_MTT minutes; it is 0 when nothing is known.
-# Output: final/data/features_h<h>.rds
-# Run from the project root:  Rscript final/R/02_features_by_horizon.R <h> [check]
+#   Reporting-lag sensitivity (optional argument lag=<wx>,<bts>, minutes; default 0,0): a METAR report is usable
+#   only from <wx> minutes after its valid time, and a BTS departure / arrival only from <bts> minutes after it
+#   happened. Weather is then matched at c - wx; history, same-day, recent, network and rotation features use
+#   c - bts. Ages (rot_known_age_h) are still measured at the cutoff c. Schedule predictors do not change.
+# Output: final/data/features_h<h>.rds (with a lag: final/data/lag/features_h<h>_lag<wx>_<bts>.rds)
+# Run from the project root:  Rscript final/R/02_features_by_horizon.R <h> [check] [lag=<wx>,<bts>]
 #   check (h = 120 only): compares weather and history features with the midway files
 suppressPackageStartupMessages({ library(dplyr); library(readr) })
 source("final/R/final_helpers.R")
@@ -25,6 +29,11 @@ weather <- readRDS(file.path(FINAL_DATA, "weather.rds"))
 study <- readRDS(file.path(FINAL_DATA, "study.rds"))
 airports10 <- read_csv("config/airports.csv", show_col_types = FALSE)$iata
 cmin <- study$dep_sched - h
+lag_arg <- grep("^lag=", args, value = TRUE)
+LAG <- if (length(lag_arg)) as.numeric(strsplit(sub("^lag=", "", lag_arg), ",")[[1]]) else c(0, 0)
+stopifnot(length(LAG) == 2, !anyNA(LAG), all(LAG >= 0))
+cw <- cmin - LAG[1]                                          # information time for weather
+cb <- cmin - LAG[2]                                          # information time for BTS outcomes
 out <- tibble(flight_id = study$flight_id, cutoff_min = cmin)
 
 # ---- weather at the cutoff ----
@@ -35,9 +44,9 @@ wcomp <- wk * SCALE + weather$valid_min
 stopifnot(!is.unsorted(wcomp), !anyNA(wk))
 match_weather <- function(airport, prefix) {
   qk <- match(as.character(airport), airports10)
-  idx <- findInterval(qk * SCALE + cmin, wcomp)              # last report with valid <= c
+  idx <- findInterval(qk * SCALE + cw, wcomp)                # last report with valid <= c (- weather lag)
   ok <- idx > 0
-  ok[ok] <- wk[idx[ok]] == qk[ok] & (cmin[ok] - weather$valid_min[idx[ok]]) <= 120
+  ok[ok] <- wk[idx[ok]] == qk[ok] & (cw[ok] - weather$valid_min[idx[ok]]) <= 120
   vals <- weather[ifelse(ok, idx, NA), WEATHER_VARS]
   names(vals) <- paste0(prefix, WEATHER_VARS); vals
 }
@@ -51,18 +60,18 @@ groups <- list(origin = list(legs$Origin, study$Origin), dest = list(legs$Dest, 
                route = list(paste(legs$Origin, legs$Dest), paste(study$Origin, study$Dest)))
 for (g in names(groups)) for (w in names(wins)) {
   r <- keyed_window(as.character(groups[[g]][[1]]), legs$arr_act, legs$ArrDel15,
-                    as.character(groups[[g]][[2]]), cmin - wins[[w]], cmin)
+                    as.character(groups[[g]][[2]]), cb - wins[[w]], cb)
   out[[paste0("hr_", g, "_", w, "_n")]] <- r$n; out[[paste0("hr_", g, "_", w, "_rate")]] <- rate(r)
 }
 r <- keyed_window(paste(legs$Origin, legs$FlightDate), legs$dep_act, legs$DepDel15,
-                  paste(study$Origin, study$FlightDate), rep(0, length(cmin)), cmin)
+                  paste(study$Origin, study$FlightDate), rep(0, length(cb)), cb)
 out$sd_origin_n <- r$n; out$sd_origin_dep15_rate <- rate(r)
-r <- keyed_window(legs$Dest, legs$arr_act, legs$ArrDel15, as.character(study$Dest), cmin - 180, cmin)
+r <- keyed_window(legs$Dest, legs$arr_act, legs$ArrDel15, as.character(study$Dest), cb - 180, cb)
 out$rc_dest_3h_n <- r$n; out$rc_dest_3h_rate <- rate(r)
 net <- legs$Origin %in% airports10
 for (w in c(`24h` = 1440, `7d` = 7 * 1440) |> names()) {
   width <- c(`24h` = 1440, `7d` = 7 * 1440)[[w]]
-  r <- keyed_window(rep("all", sum(net)), legs$arr_act[net], legs$ArrDel15[net], rep("all", length(cmin)), cmin - width, cmin)
+  r <- keyed_window(rep("all", sum(net)), legs$arr_act[net], legs$ArrDel15[net], rep("all", length(cb)), cb - width, cb)
   out[[paste0("net_", w, "_n")]] <- r$n; out[[paste0("net_", w, "_rate")]] <- rate(r)
 }
 
@@ -94,8 +103,8 @@ for (t in seq_len(SCAN)) {
   nxt_origin[idx] <- lg$Origin[p[idx]]; nxt_dep[idx] <- lg$dep_sched[p[idx]]
 }
 chain_len <- cnt
-arrived_j  <- !is.na(L$arr_act) & L$arr_act < cmin
-departed_j <- !is.na(L$dep_act) & L$dep_act < cmin
+arrived_j  <- !is.na(L$arr_act) & L$arr_act < cb
+departed_j <- !is.na(L$dep_act) & L$dep_act < cb
 message("schedule-infeasible legs skipped: ", skipped)
 first_true <- function(m) { r <- max.col(m, ties.method = "first"); r[rowSums(m) == 0] <- NA_integer_; r }
 j_arr <- first_true(arrived_j)                               # closest landed leg
@@ -132,7 +141,10 @@ out$rot_chain_len   <- chain_len
 # NOT a predictor: the previous leg's FINAL arrival delay, known only after it lands. Used solely for the
 # "oracle" reference model that shows the value of perfect information about the inbound aircraft.
 out$oracle_prev_arr_delay <- ifelse(chain_len > 0, L$arr_act[, 1] - L$arr_sched[, 1], NA)
-saveRDS(out, file.path(FINAL_DATA, sprintf("features_h%03d.rds", h)))
+if (any(LAG > 0)) {
+  dir.create(file.path(FINAL_DATA, "lag"), showWarnings = FALSE)
+  saveRDS(out, file.path(FINAL_DATA, "lag", sprintf("features_h%03d_lag%d_%d.rds", h, LAG[1], LAG[2])))
+} else saveRDS(out, file.path(FINAL_DATA, sprintf("features_h%03d.rds", h)))
 cat(sprintf("h = %s: %d flights\n", horizon_label(h), nrow(out)))
 print(round(prop.table(table(out$rot_state)), 3))
 
