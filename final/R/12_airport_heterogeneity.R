@@ -165,7 +165,17 @@ theme_viz <- theme_bw(base_size = 13, base_family = "serif") +
 pd <- position_dodge(width = 0.55)
 MODEL_COL <- setNames(c("#2a78d6", "#1baf7a"), MODEL_LABEL)
 
+# equal-span panels (same scale, different starting points), as in 10_fig_main_leakage.R:
+# the weather panel starts just below its lowest CI bound, the operational panel likewise
+SPAN <- 0.30; STEP <- 0.05
+w_lab <- LEAK_LABEL[["W"]]; wo_lab <- LEAK_LABEL[["WO"]]
+start_of <- function(lab) floor((min(fig_df$ap_lo[fig_df$leak == lab]) - STEP / 2) / STEP) * STEP
+lims <- data.frame(leak = factor(rep(LEAK_LABEL, each = 2), levels = LEAK_LABEL),
+                   x = round(c(start_of(w_lab), start_of(w_lab) + SPAN, start_of(wo_lab), start_of(wo_lab) + SPAN), 10))
+stopifnot(max(fig_df$ap_hi[fig_df$leak == w_lab]) < lims$x[2], max(fig_df$ap_hi[fig_df$leak == wo_lab]) < lims$x[4])
+
 p <- ggplot(fig_df, aes(x = ap_gain, y = Origin, color = model)) +
+  geom_blank(data = lims, aes(x = x), inherit.aes = FALSE) +
   geom_vline(
     data = data.frame(leak = factor(LEAK_LABEL[["W"]], levels = LEAK_LABEL), x = 0),
     aes(xintercept = x), color = "#737373", linetype = "dashed", linewidth = 0.6
@@ -179,13 +189,13 @@ p <- ggplot(fig_df, aes(x = ap_gain, y = Origin, color = model)) +
   geom_point(size = 2.6, position = pd) +
   facet_wrap(~ leak, scales = "free_x", ncol = 2) +
   scale_color_manual(values = MODEL_COL, breaks = unname(MODEL_LABEL)) +
-  scale_x_continuous(expand = expansion(mult = 0.08)) +
+  scale_x_continuous(breaks = round(seq(-1, 1, by = STEP), 10), expand = c(0, 0)) +
   labs(
     x = "Apparent Gain in Average Precision (95% CI)",
     y = "Origin Hub Airport",
     title = "Apparent Leakage Gain Across the 10 U.S. Hub Airports",
     subtitle = sprintf(
-      "Clean model includes rotation; prediction 2 h before departure; validation May–Jun 2025 (total n = %s). Dotted = pooled gain.",
+      "Clean model includes rotation; prediction 2 h before departure; validation May–Jun 2025 (total n = %s). Dotted = pooled gain. Both panels share one scale.",
       format(nrow(wide), big.mark = ",")
     )
   ) +
