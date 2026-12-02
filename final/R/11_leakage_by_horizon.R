@@ -1,6 +1,7 @@
 # Final study, step 11: leakage gain at every prediction time, with and without rotation in the clean model.
 #   Prediction times h = 12 h, 6 h, 4 h, 2 h, 1 h, 30 min (cutoff c = scheduled departure - h); regular rotations;
-#   train Jan-Apr / validation May-Jun 2025 (test untouched).
+#   train Jan-Apr / validation May-Jun 2025. In test mode (final_helpers.R, final/FROZEN_PLAN.md) the same code
+#   trains on Jan-Jun and evaluates on the test period Jul-Sep 2025.
 #   Clean predictors at each h: features_h<h>.rds from step 2 (weather at c, history before c, rotation at c).
 #   Leaked weather (all h, one definition): the weather at DEPARTURE TIME = latest METAR with valid <= scheduled
 #     departure and age <= 120 min, at origin and destination (a perfect forecast of departure-time weather).
@@ -17,7 +18,7 @@
 # Run from the project root:
 #   Rscript final/R/11_leakage_by_horizon.R build
 #   Rscript final/R/11_leakage_by_horizon.R fit <h> <set> [<set> ...]   # sets: C_base W_base WO_base C_rot W_rot WO_rot
-#   Rscript final/R/11_leakage_by_horizon.R boot <block> <h>              # block 1 or 7
+#   Rscript final/R/11_leakage_by_horizon.R boot <block> <h> [first last] # block 1 or 7; optional replicate range
 #   Rscript final/R/11_leakage_by_horizon.R report
 suppressPackageStartupMessages({ library(dplyr); library(tidyr); library(readr); library(splines); library(ranger) })
 source("final/R/final_helpers.R")
@@ -54,6 +55,12 @@ if (args[1] == "build") {
   wcols <- c(paste0("wo_", WEATHER_VARS), paste0("wd_", WEATHER_VARS))
   leak <- leak[leak$flight_id %in% keep & complete.cases(leak[, c(wcols, OPS)]), ]
   message("regular flights: ", length(keep), "; with departure-time weather and DepDelay/TaxiOut: ", nrow(leak))
+  # evaluation flights of a carrier that never occurs in the training data cannot be scored by the fitted models;
+  # they are dropped (none in validation; 8 test flights of one regional carrier, see final/FROZEN_PLAN.md)
+  car <- as.character(study$Reporting_Airline); tr_s <- study$split == "train" & study$flight_id %in% leak$flight_id
+  unseen <- study$flight_id[study$split == EVAL_SPLIT & !(car %in% unique(car[tr_s]))]
+  message(EVAL_SPLIT, " flights dropped (carrier not in training data): ", sum(leak$flight_id %in% unseen))
+  leak <- leak[!leak$flight_id %in% unseen, ]
   for (h in HORIZONS) {   # clean predictors at h, prepared exactly as 03_fit_by_horizon.R
     f <- readRDS(file.path(FINAL_DATA, sprintf("features_h%03d.rds", h)))
     d <- study %>% select(flight_id, FlightDate, split, ArrDel15, all_of(SCHEDULE_VARS)) %>%
@@ -66,7 +73,7 @@ if (args[1] == "build") {
     d <- d %>% inner_join(leak, by = "flight_id")
     stopifnot(all(complete.cases(d[, predictors_final(TRUE)])))
     saveRDS(d, data_file(h))
-    message("h = ", h, ": ", nrow(d), " flights (train ", sum(d$split == "train"), ", validation ", sum(d$split == "validation"), ")")
+    message("h = ", h, ": ", nrow(d), " flights (train ", sum(d$split == "train"), ", ", EVAL_SPLIT, " ", sum(d$split == EVAL_SPLIT), ")")
   }
   quit(save = "no")
 }
@@ -86,7 +93,7 @@ if (args[1] == "fit") {
   for (s in sets) {
     t0 <- Sys.time()
     d <- as_condition(d0, sub("_.*", "", s)); vars <- set_vars(s)
-    tr <- d[d$split == "train", ]; va <- d[d$split == "validation", ]
+    tr <- d[d$split == "train", ]; va <- d[d$split == EVAL_SPLIT, ]
     terms <- ifelse(vars %in% c("dep_hour", "arr_hour"), paste0("ns(", vars, ", df = 5)"), vars)
     fit <- suppressWarnings(glm(as.formula(paste("ArrDel15 ~", paste(terms, collapse = " + "))), data = tr, family = binomial()))
     p_lr <- as.numeric(predict(fit, newdata = va, type = "response")); rm(fit)
@@ -102,7 +109,7 @@ if (args[1] == "fit") {
 }
 
 # ---- shared by boot and report ----
-yd <- readRDS(data_file(120)) %>% filter(split == "validation") %>% select(flight_id, FlightDate, ArrDel15) %>% arrange(FlightDate, flight_id)
+yd <- readRDS(data_file(120)) %>% filter(split == EVAL_SPLIT) %>% select(flight_id, FlightDate, ArrDel15) %>% arrange(FlightDate, flight_id)
 yv <- yd$ArrDel15
 load_P <- function(h) {
   m <- do.call(cbind, lapply(SETS, function(s) {
@@ -138,20 +145,30 @@ contrast_values <- function(P, idx) {
 if (args[1] == "boot") {
   suppressPackageStartupMessages(library(parallel))
   block <- as.integer(args[2]); h <- as.integer(args[3]); B <- 1000L
+  # optional replicate range (for machines with a time limit per call): chunks are saved separately and
+  # combined by read_boot(); the seeds depend only on the replicate number, so chunking does not change results
+  rng <- if (length(args) >= 5) as.integer(args[4]):as.integer(args[5]) else seq_len(B)
   P <- load_P(h); t0 <- Sys.time()
-  reps <- do.call(rbind, mclapply(seq_len(B), function(b) {
+  reps <- do.call(rbind, mclapply(rng, function(b) {
     set.seed(30000 + 1000 * (block - 1) + b); contrast_values(P, draw(block)) }, mc.cores = max(1, min(4, detectCores()))))
-  saveRDS(reps, file.path(WD, sprintf("boot_h%03d_block%d.rds", h, block)))
-  message("h = ", h, ", block ", block, ": ", round(difftime(Sys.time(), t0, units = "secs")), " s")
+  saveRDS(reps, if (length(rng) == B) file.path(WD, sprintf("boot_h%03d_block%d.rds", h, block)) else
+                  file.path(WD, sprintf("bootpart_h%03d_block%d_%04d.rds", h, block, rng[1])))
+  message("h = ", h, ", block ", block, ", reps ", rng[1], "-", max(rng), ": ", round(difftime(Sys.time(), t0, units = "secs")), " s")
   quit(save = "no")
 }
 
 # ---- report ----
 suppressPackageStartupMessages(library(ggplot2))
+read_boot <- function(h, block) {
+  f <- file.path(WD, sprintf("boot_h%03d_block%d.rds", h, block))
+  reps <- if (file.exists(f)) readRDS(f) else
+    do.call(rbind, lapply(sort(list.files(WD, pattern = sprintf("^bootpart_h%03d_block%d_", h, block), full.names = TRUE)), readRDS))
+  stopifnot(nrow(reps) == 1000L); reps
+}
 res <- bind_rows(lapply(HORIZONS, function(h) {
   P <- load_P(h); pt <- contrast_values(P, seq_along(yv))
   bind_rows(lapply(c(1L, 7L), function(block) {
-    reps <- readRDS(file.path(WD, sprintf("boot_h%03d_block%d.rds", h, block)))
+    reps <- read_boot(h, block)
     ct %>% mutate(horizon = h, block_days = block, estimate = pt,
                   lo = apply(reps, 2, quantile, .025), hi = apply(reps, 2, quantile, .975))
   }))
@@ -186,8 +203,8 @@ leak_plot <- function(show, title) {
     scale_color_manual(values = setNames(c("#8c8b87", "#2a78d6"), BASE_LABEL), breaks = unname(BASE_LABEL[show])) +
     scale_alpha_manual(values = alpha_vals, guide = "none") +
     labs(x = "Prediction time (before scheduled departure)", y = "Apparent AP gain (95% CI)", color = NULL, title = title,
-         subtitle = sprintf("Regular-rotation flights, validation May–Jun 2025 (n = %s, same flights at every time). Leaked weather = weather at departure time.",
-                            format(length(yv), big.mark = ","))) +
+         subtitle = sprintf("Regular-rotation flights, %s (n = %s, same flights at every time). Leaked weather = weather at departure time.",
+                            EVAL_LABEL, format(length(yv), big.mark = ","))) +
     theme_bw(base_size = 12) + theme(legend.position = "bottom", panel.grid.minor = element_blank(),
                                      strip.text = element_text(face = "bold"), plot.title = element_text(face = "bold"))
 }
@@ -201,14 +218,14 @@ f3 <- function(x) sprintf("%+.3f", x); f4 <- function(x) sprintf("%+.4f", x)
 cell <- function(me, mo, l, b, h, bl = 1L) { r <- res[res$metric == me & res$model == mo & res$leak == l & res$baseline == b & res$horizon == h & res$block_days == bl, ]
   f <- if (me == "Brier" && l == "W") f4 else f3; paste0(f(r$estimate), " [", f(r$lo), ", ", f(r$hi), "]") }
 tab <- function(me, mo) c(sprintf("### %s, %s", me, MODEL_LABEL[[if (mo == "rfcal") "rf" else mo]]), "",
-  "| Time | W − C midway | W − C with rotation | Change | WO − C midway | WO − C with rotation | Change |", "|---|---|---|---|---|---|---|",
+  "| Time | W − C without rotation | W − C with rotation | Change | WO − C without rotation | WO − C with rotation | Change |", "|---|---|---|---|---|---|---|",
   sapply(HORIZONS, function(h) paste0("| ", horizon_label(h), " | ", paste(sapply(c("W", "WO"), function(l)
     paste(cell(me, mo, l, "base", h), cell(me, mo, l, "rot", h), cell(me, mo, l, "change", h), sep = " | ")), collapse = " | "), " |")), "")
 apt <- function(mo) c(sprintf("### AP, %s", MODEL_LABEL[[mo]]), "", paste0("| Time | ", paste(SETS, collapse = " | "), " |"), "|---|---|---|---|---|---|---|",
   sapply(HORIZONS, function(h) paste0("| ", horizon_label(h), " | ", paste(sapply(SETS, function(s)
     sprintf("%.3f", mt$AP[mt$model == mo & mt$set == s & mt$horizon == h])), collapse = " | "), " |")), "")
-md <- c("# Leakage gain by prediction time, with and without rotation (regular rotations, validation May–Jun 2025)", "",
-  sprintf("n = %s validation flights (delay rate %.3f), the same at every prediction time. Leaked weather = latest METAR at or before scheduled departure (≤ 120 min old). 95%% CIs: 1-day block bootstrap, 1000 reps (7-day in contrasts.csv).",
+md <- c(sprintf("# Leakage gain by prediction time, with and without rotation (regular rotations, %s)", EVAL_LABEL), "",
+  sprintf("n = %s evaluation flights (delay rate %.3f), the same at every prediction time. Leaked weather = latest METAR at or before scheduled departure (≤ 120 min old). 95%% CIs: 1-day block bootstrap, 1000 reps (7-day in contrasts.csv).",
           format(length(yv), big.mark = ","), mean(yv)), "",
   "## AP by set", "", apt("lr"), apt("rf"),
   "## AP leakage gain [95% CI]", "", tab("AP", "lr"), tab("AP", "rf"),

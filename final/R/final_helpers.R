@@ -1,8 +1,17 @@
 # Shared definitions for the final-study extension: prediction-time (horizon) analysis.
 # Run every script from the project root. Nothing here changes midway files; midway inputs are only read.
 
-FINAL_DATA <- "final/data"          # git-ignored intermediate files (rebuilt by 01-02)
-FINAL_RES  <- "final/results"
+# Two modes, chosen by environment variables (defaults = the development analysis, unchanged):
+#   development (default): train Jan-Apr 2025, evaluate on validation May-Jun 2025
+#   test (FINAL_EVAL_SPLIT=test, with FINAL_DATA_DIR=final/data/test and FINAL_RES_DIR=final/results_test):
+#     the frozen final evaluation - the same scripts refit on ALL development data (Jan-Jun 2025) and are
+#     evaluated ONCE on the test period Jul-Sep 2025. See final/FROZEN_PLAN.md and final/run_test_evaluation.sh.
+FINAL_DATA <- Sys.getenv("FINAL_DATA_DIR", "final/data")          # git-ignored intermediate files (rebuilt by 01-02)
+FINAL_RES  <- Sys.getenv("FINAL_RES_DIR", "final/results")
+EVAL_SPLIT <- Sys.getenv("FINAL_EVAL_SPLIT", "validation")
+stopifnot(EVAL_SPLIT %in% c("validation", "test"))
+if (EVAL_SPLIT == "test") stopifnot(FINAL_DATA != "final/data", FINAL_RES != "final/results")   # never mix the two
+EVAL_LABEL <- c(validation = "validation May–Jun 2025", test = "test Jul–Sep 2025")[[EVAL_SPLIT]]
 CLOSED10   <- "data/processed/closed10"
 
 # Prediction times: minutes before scheduled departure (cutoff c = scheduled departure - h)

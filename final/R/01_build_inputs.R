@@ -16,7 +16,10 @@ tz_all <- read_csv("config/airport_timezones_all.csv", show_col_types = FALSE)
 ct <- cols(CRSDepTime = col_character(), DepTime = col_character(), CRSArrTime = col_character(),
            ArrTime = col_character(), FlightDate = col_character(), Tail_Number = col_character(),
            Flight_Number_Reporting_Airline = col_character())
-legs <- bind_rows(lapply(file.path(CLOSED10, c("history_10airports_pre_2024JulDec.csv.gz", "history_10airports_dev_2025JanJun.csv.gz")),
+# test mode (final_helpers.R): legs also include Jul-Sep 2025; study = development flights (all "train") + test flights
+TEST_MODE <- EVAL_SPLIT == "test"
+legs <- bind_rows(lapply(file.path(CLOSED10, c("history_10airports_pre_2024JulDec.csv.gz", "history_10airports_dev_2025JanJun.csv.gz",
+                                               if (TEST_MODE) "history_10airports_test_2025JulSep.csv.gz")),
                          read_csv, show_col_types = FALSE, col_types = ct)) %>%
   filter(eligible == 1, !is.na(CRSElapsedTime), !is.na(ArrDelay), !is.na(DepTime)) %>%
   left_join(tz_all %>% select(iata, iana_timezone), by = c("Origin" = "iata"))
@@ -51,14 +54,16 @@ saveRDS(weather, file.path(FINAL_DATA, "weather.rds"))
 message("weather reports: ", nrow(weather))
 
 # ---- study flights: eligible development flights and time-independent predictors ----
-study <- read_csv(file.path(CLOSED10, "model_table_dev.csv.gz"), show_col_types = FALSE,
-                  col_types = cols(CRSDepTime = col_character(), CRSArrTime = col_character())) %>%
+study <- bind_rows(lapply(file.path(CLOSED10, c("model_table_dev.csv.gz", if (TEST_MODE) "model_table_test.csv.gz")),
+                          read_csv, show_col_types = FALSE,
+                          col_types = cols(CRSDepTime = col_character(), CRSArrTime = col_character()))) %>%
   filter(eligible == 1) %>%
-  transmute(flight_id, FlightDate, Month, split = ifelse(Month <= 4, "train", "validation"),
+  transmute(flight_id, FlightDate, Month,
+            split = if (TEST_MODE) ifelse(Month <= 6, "train", "test") else ifelse(Month <= 4, "train", "validation"),
             ArrDel15 = as.integer(ArrDel15), Reporting_Airline = factor(Reporting_Airline),
             Origin = factor(Origin), Dest = factor(Dest), DayOfWeek = factor(DayOfWeek, levels = 1:7),
             dep_hour, arr_hour, CRSElapsedTime, Distance, days_to_holiday, DepDelay, TaxiOut) %>%
   left_join(legs %>% select(flight_id, Tail_Number, dep_sched), by = "flight_id")
 stopifnot(!anyNA(study$dep_sched))
 saveRDS(study, file.path(FINAL_DATA, "study.rds"))
-message("study flights: ", nrow(study), " (train ", sum(study$split == "train"), ", validation ", sum(study$split == "validation"), ")")
+message("study flights: ", nrow(study), " (train ", sum(study$split == "train"), ", ", EVAL_SPLIT, " ", sum(study$split == EVAL_SPLIT), ")")
