@@ -3,7 +3,7 @@
 #   the step-11 data so that it runs in either mode: the reference (clean + rotation) and drop_rotation
 #   (= clean without rotation) reuse the step-11 predictions at 2 h (C_rot, C_base).
 #   AP only (the main metric); paired 1-day block bootstrap, 1000 reps, seeds 30000 + b as everywhere.
-# Output: <FINAL_RES>/regular/ablation/{ablation_metrics.csv, ablation_contrasts.csv, ablation_results.md};
+# Output: <FINAL_RES>/regular/ablation/{ablation_metrics.csv, ablation_contrasts.csv, fig_ablation.png, ablation_results.md};
 #         predictions in <FINAL_DATA>/ablation/ (git-ignored)
 # Run from the project root, with the test-mode environment variables (final/run_test_evaluation.sh):
 #   Rscript final/R/14_test_ablation.R fit <variant>   # drop_schedule drop_history drop_weather
@@ -70,6 +70,37 @@ write_csv(res, file.path(OUT, "ablation_contrasts.csv"))
 mt <- tibble(key = keys, AP = point) %>% separate(key, c("model", "variant"), sep = "\\|") %>%
   mutate(n_predictors = vapply(variant, function(v) if (v == "full") length(FULL) else length(variant_vars(v)), 0L))
 write_csv(mt, file.path(OUT, "ablation_metrics.csv"))
+# figure, as step 9: AP lost when each group is removed (left) and AP of each group alone (right);
+# both panels have the same x-axis span (same scale), with different starting points
+suppressPackageStartupMessages(library(ggplot2))
+MODEL_LABEL <- c(lr = "Logistic regression", rf = "Random forest")
+f1 <- res %>% transmute(model = MODEL_LABEL[model], group = GROUP_LABEL[group], value = loss, lo, hi,
+                        panel = "AP lost when the group is removed\n(from clean + rotation, 95% CI)")
+f2 <- mt %>% filter(startsWith(variant, "only_")) %>%
+  transmute(model = MODEL_LABEL[model], group = GROUP_LABEL[sub("only_", "", variant)], value = AP, lo = NA_real_, hi = NA_real_,
+            panel = "AP with the group alone\n(dotted line: no-skill AP = delay rate)")
+figd <- bind_rows(f1, f2) %>% mutate(group = factor(group, levels = rev(GROUP_LABEL)), model = factor(model, levels = MODEL_LABEL))
+SPAN <- 0.35; ybar <- mean(yv)
+x1 <- min(-0.01, floor(min(f1$lo) * 100) / 100); x2 <- floor(min(f2$value, ybar) * 100) / 100
+stopifnot(max(f1$hi) < x1 + SPAN, max(f2$value) < x2 + SPAN)
+lims <- data.frame(panel = rep(c(unique(f1$panel), unique(f2$panel)), each = 2), x = c(x1, x1 + SPAN, x2, x2 + SPAN))
+pd <- position_dodge(width = 0.55)
+pfig <- ggplot(figd, aes(value, group, color = model)) +
+  geom_vline(data = data.frame(panel = unique(f2$panel), x = ybar), aes(xintercept = x), linetype = "dotted", color = "#737373") +
+  geom_vline(data = data.frame(panel = unique(f1$panel), x = 0), aes(xintercept = x), linetype = "dashed", color = "#737373") +
+  geom_errorbar(aes(xmin = lo, xmax = hi), orientation = "y", width = 0.25, linewidth = 0.8, position = pd, na.rm = TRUE) +
+  geom_point(size = 2.8, position = pd) + facet_wrap(~ panel, scales = "free_x") +
+  geom_blank(data = lims, aes(x = x), inherit.aes = FALSE) +
+  scale_x_continuous(breaks = round(seq(-1, 1, by = 0.05), 10), expand = c(0, 0)) +
+  scale_color_manual(values = c("#1b5fa8", "#2f8f5b")) +
+  labs(x = "Average precision", y = NULL, color = NULL, title = "Which legitimate information carries the clean model?",
+       caption = "Both panels share one scale (span 0.35 AP).",
+       subtitle = sprintf("Prediction 2 h before departure; regular-rotation flights, %s (n = %s).", EVAL_LABEL, format(length(yv), big.mark = ","))) +
+  theme_bw(base_size = 13) + theme(legend.position = "bottom", panel.grid.minor = element_blank(),
+                                   strip.text = element_text(face = "bold"), panel.spacing = unit(1.5, "lines"),
+                                   plot.margin = margin(8, 24, 8, 8))
+ggsave(file.path(OUT, "fig_ablation.png"), pfig, width = 10.5, height = 4.8, dpi = 240, bg = "white")
+
 f3 <- function(x) sprintf("%.3f", x); sp <- function(x) sprintf("%+.3f", x)
 ap <- function(m, v) f3(mt$AP[mt$model == m & mt$variant == v])
 ci <- function(m, g) { r <- res[res$model == m & res$group == g, ]; paste0(sp(r$loss), " [", sp(r$lo), ", ", sp(r$hi), "]") }
