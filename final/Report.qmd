@@ -21,63 +21,53 @@ execute:
 
 # Abstract {.unnumbered}
 
-Flight-delay models often look accurate because they use information that does not exist yet when the prediction is made. We call the extra performance that this information produces the *leakage gain*. We ask how large the leakage gain is, and how it depends on the prediction time and on the information that the honest (clean) model already uses.
-
-We use 2025 U.S. flight records and airport weather reports for flights between 10 large hub airports. The task is to predict, before departure, whether a flight arrives at least 15 minutes late. A clean model uses only information known at a cutoff before scheduled departure. Two leaky models add the weather at departure time, or that weather plus the actual departure delay and taxi-out time. We compare the models on the same flights with average precision (AP) and give 95% intervals from a paired day-block bootstrap.
-
-Two hours before departure, the clean logistic regression has AP 0.604. Leaked weather adds 0.015 AP. Leaked departure information adds 0.31 AP. The leakage gain falls as departure approaches: the departure-information gain is 0.48 at 12 hours and 0.25 at 30 minutes. When the clean model does not use the aircraft's earlier flights of the day, the same leaks look 40--70% larger at 2 hours, and the difference grows near departure. The measured size of leakage is therefore not a fixed property of a variable. It depends on how much legitimate information the clean model uses. All numbers are validation results (May--June 2025). The test period (July--September 2025) is held out for a single later evaluation.
+Flight-delay models often appear accurate because they use information that does not yet exist when a prediction is made. We measure how much this information inflates performance, which we call the leakage gain, and how the gain depends on when the prediction is made and on what the honest (clean) model already knows. Using 2025 U.S. flight records and airport weather reports for flights between 10 large hub airports, we predict whether a flight arrives at least 15 minutes late. We compare a clean model, which uses only information known at a cutoff before scheduled departure, with two leaky models that add the weather at departure time, or that weather plus the actual departure delay and taxi-out time. All models are compared on the same flights using average precision (AP), with 95 percent intervals from a paired day-block bootstrap. We made every analysis choice on January to June data, fixed these choices in a written plan, and then evaluated once on a test period from July to September. On the test period, two hours before departure, leaked weather adds 0.015 AP and leaked departure information adds 0.34 AP to a clean logistic regression with an AP of 0.581. The gain shrinks as departure approaches, from 0.53 at 12 hours to 0.28 at 30 minutes for departure information. When the clean model does not use the aircraft's earlier flights of the day, the same leaks appear 50 to 70 percent larger. Our main contribution is to show that the measured size of leakage is not a fixed property of a variable, but depends on how much legitimate information the clean model uses.
 
 # Introduction {#sec-intro}
 
-This report asks how much information that is not yet available at prediction time inflates the measured performance of flight-delay prediction, and how this inflation depends on the prediction time and on the information that the clean model already uses.
+A prediction is only useful if it can be made before the event. A traveller, an airline, or an airport needs to know whether a flight will be late before it leaves, so a delay model should use only information that exists at that moment. Many published models do not follow this rule. For example, Schösser and Schönberger (2022) report that adding the actual departure delay raises the accuracy of their model from 69.5 percent to 89.9 percent, although the departure delay is known only after the plane has left the gate. Kaufman et al. (2012) call this problem leakage: a model uses information that it would not have when it is used in practice. Leakage makes a model look better than it is, and it can even change which method appears to be best (Kapoor and Narayanan 2023).
 
-A traveller, an airline or an airport needs a delay prediction before the flight leaves. A model is useful to them only if it uses information that exists at that time. Many published models do not respect this rule. For example, Schösser and Schönberger (2022) report that adding the actual departure delay raises the accuracy of their model from 69.5% to 89.9%. The departure delay is known only after the plane leaves the gate. Kaufman et al. (2012) call this kind of error leakage: a model uses information that it would not have when it is used in practice. Leakage makes a model look better than it is. Kapoor and Narayanan (2023) show that leakage can also change which method appears to be best.
+Although leakage is widely recognized, its size is rarely measured. Some studies use leaky variables without treating them as leakage, while others remove these variables by design. Neither approach tells us how much a leaky variable inflates performance, or whether that amount is the same in every setting.
 
-We measure leakage with a paired contrast. The leakage gain is the difference in average precision (AP) between a model that uses leaked information and a clean model, evaluated on the same flights:
+In this paper, we ask how much information that is not yet available at prediction time inflates the measured performance of flight-delay prediction, and how this inflation depends on the prediction time and on the information that the clean model already uses. We measure leakage as a paired difference on the same flights:
 
 $$
 \text{leakage gain} = \mathrm{AP}(\text{leaky model}) - \mathrm{AP}(\text{clean model}).
 $$
 
-The clean model uses only information known at a cutoff before scheduled departure. We study two kinds of leaked information. The first is the weather at departure time, which acts like a perfect weather forecast. The second adds the actual departure delay and taxi-out time to the first. Our main result uses a cutoff 2 hours before scheduled departure.
+The clean model uses only information known at a cutoff before scheduled departure. We study two leaks. The first is the weather at departure time, which acts like a perfect forecast. The second adds the actual departure delay and taxi-out time to the first. Our main analysis uses a cutoff two hours before departure.
 
-The leakage gain is a difference between two models, so it depends on the clean model as well as on the leaked variables. We study two factors that change how much the clean model knows. The first factor is the prediction time. Closer to departure, the clean model knows more recent weather and more about the aircraft that will fly the route. The second factor is aircraft rotation. An aircraft flies several flights a day, and a late earlier flight often makes the next flight late. We build features that describe the aircraft's earlier flights as they are known at the cutoff, which we call rotation features, and we compare clean models with and without them.
+Because the leakage gain is a difference between two models, it depends on the clean model as much as on the leaked variables. We therefore vary how much the clean model knows in two ways. First, we change the prediction time from 12 hours to 30 minutes before departure, since a clean model knows more as departure approaches. Second, we add or remove information about aircraft rotation. An aircraft flies several flights a day, and a late earlier flight often makes the next one late. We build rotation features that describe the aircraft's earlier flights as they are known at the cutoff, and we compare clean models with and without them.
 
-## Related work
+We find that leaked weather adds a small gain and leaked departure information a large one, that both gains shrink as departure approaches, and that both appear 50 to 70 percent larger without rotation features, because a weaker clean model counts legitimate information as leakage.
 
-Earlier studies show that prediction error grows when the prediction is made earlier (Rebollo and Balakrishnan, 2014; Mamdouh et al., 2023), and that the delay of the previous flight of the same aircraft is a strong predictor (Mamdouh et al., 2023). Schösser and Schönberger (2022) compare models without short-term information, with the previous flight's delay, and with the departure delay. They note that the previous flight's delay adds nothing once the departure delay is in the model. However, they do not treat this as leakage, they use a random train--test split, they report no confidence intervals and they do not fix a prediction time. Other recent work removes leaky variables by design but does not measure how much these variables inflate performance (Shelke et al., 2026; Momtaz, 2026). Lemay and Bastin (2025) separate explanatory models that use actual weather from prediction models, but the two kinds of model use different variables and data, so the difference is not a controlled comparison.
+The remainder of this paper is structured as follows. @sec-related reviews related work. @sec-data describes our data, and @sec-methods details our methods. @sec-results presents our findings, and @sec-discussion discusses their implications, limitations, and future directions.
 
-It is a known statistical principle that the value added by a variable depends on what the base model already contains. Our contribution is to apply this principle to leakage. We measure the leakage gain on the same flights, with a fixed cutoff, a time-based split and paired confidence intervals, at six prediction times and for two clean models. To our knowledge, this comparison has not been reported for flight-delay prediction.
+# Related work {#sec-related}
 
-## Summary of findings
+Our study does not replicate an earlier one; we found the studies below after we had designed our comparison. Previous work shows that prediction error grows when a prediction is made earlier (Rebollo and Balakrishnan 2014; Mamdouh et al. 2023), and that the delay of the aircraft's previous flight is a strong predictor (Mamdouh et al. 2023). The study closest to ours is Schösser and Schönberger (2022), who compare a base model, a model with the previous flight's delay, and a model with the departure delay. They describe when each feature becomes available, but their three models do not share one prediction time. In addition, their 75:25 split is not described as a split by time, they report no confidence intervals, they use observed weather because forecast data were not available, and they do not treat the departure delay as leakage. Other recent studies remove leaky variables by design without measuring their effect (Shelke et al. 2026; Momtaz 2026), or separate explanatory models from prediction models without a controlled comparison on the same flights (Lemay and Bastin 2025).
 
-Two hours before departure, leaked weather adds a small but clear gain (0.015 AP for logistic regression), and leaked departure information adds a large gain (0.31 AP). Both gains become smaller as departure approaches. Without rotation features, the clean model is weaker and the same leaks look 40--70% larger. A weak clean model therefore counts legitimate information as leakage.
+It is a known statistical principle that the value added by a variable depends on what the base model already contains. Our contribution is to apply this principle to leakage. We measure the leakage gain on the same flights, with a fixed cutoff, a split by time, and paired intervals, at six prediction times and for two clean models.
 
 # Data {#sec-data}
 
-We use two public data sources. Flight records come from the U.S. Bureau of Transportation Statistics (BTS) Reporting Carrier On-Time Performance data. Each record gives the carrier, origin, destination, scheduled and actual times, delays and the aircraft tail number. Weather comes from routine and special airport weather reports (METAR) for the same airports, downloaded from the Iowa Environmental Mesonet. We use flights from January to September 2025. We also use flights from July to December 2024, but only to compute historical delay rates for the first months of 2025.
+We use two public data sources. Flight records come from the Reporting Carrier On-Time Performance data of the U.S. Bureau of Transportation Statistics (BTS), which give the carrier, origin, destination, scheduled and actual times, delays, and aircraft tail number of each flight. Weather comes from airport weather reports (METAR), downloaded from the Iowa Environmental Mesonet. We use flights from January to September 2025. Flights from July to December 2024 are used only to compute historical delay rates.
 
-The study network has 10 large U.S. hub airports: ATL, ORD, DFW, DEN, LAX, SFO, JFK, SEA, PHX and MCO. A flight enters the study only if both its origin and its destination are in this set. We call this a closed network. It lets us observe the earlier flights of most aircraft and the weather at both ends of each flight. The historical delay rates use all flights that touch any of the 10 airports.
+Our study covers flights between 10 large U.S. hub airports: ATL, ORD, DFW, DEN, LAX, SFO, JFK, SEA, PHX, and MCO. A flight is included only if both its origin and its destination are in this set. This allows us to observe the earlier flights of most aircraft and the weather at both ends of each flight. The outcome is whether a flight arrives at least 15 minutes late (the BTS variable ArrDel15). We keep only completed flights that were not diverted, since only these flights have an arrival delay.
 
-The outcome is whether the flight arrives at least 15 minutes after its scheduled arrival time (the BTS variable ArrDel15). We keep only flights that operated and were not diverted, because these flights have a defined arrival delay. Cancelled flights are not in the study. @sec-discussion discusses this restriction.
+We also remove flights that follow a recorded aircraft swap. BTS records each flight under the tail number of the aircraft that actually flew it. When an airline swaps aircraft, the recorded sequence of flights for that tail number becomes impossible under the schedule: the previous recorded flight arrives after this flight is scheduled to leave, or it ends at another airport. A swap that happened after the cutoff therefore reveals later information, namely that something went wrong. Because the data do not record when a swap happened, we cannot keep only the swaps that were known at the cutoff, and we remove all swapped flights. In the January to June data, these are 2.6 percent of flights, and 68 percent of them are delayed, compared with 22 percent of the others.
 
-We also remove flights that follow a recorded aircraft swap. BTS records each flight under the tail number of the aircraft that actually flew it. When an airline swaps aircraft after a disruption, the recorded sequence of flights for that tail number becomes impossible under the schedule: the previous recorded flight arrives after this flight is scheduled to leave, or it ends at a different airport. Such a record reveals information from after the cutoff, namely that a disruption happened. We call the remaining flights regular-rotation flights. Swapped flights are 2.6% of all flights, and 68% of them are delayed, compared with 22% of the other flights. Removing them reduced the apparent value of rotation features 12 hours before departure from 0.049 to 0.024 AP for logistic regression. We keep the full sample as a sensitivity analysis.
-
-We split the data by time. The training set covers January to April 2025, and the validation set covers May and June 2025. The test set covers July to September 2025. We have not used the test set, and we will evaluate it once, after all analysis choices are fixed. After all exclusions, the training set has 146,682 flights and the validation set has 80,460 flights. The validation delay rate is 26.7%, higher than the training delay rate of 19.1%. The same 80,460 validation flights are used in every comparison in @sec-results, so every difference between models comes from the information they use, not from different flights.
+We split the data by time into three periods. The training period (January to April, 146,682 flights) and the validation period (May and June, 80,460 flights) together form our development data, which we used for every analysis choice. For the final evaluation, we refitted every model on all the development data (227,142 flights, of which 21.8 percent are delayed) and evaluated it on the test period from July to September (116,029 flights on 92 days, of which 24.5 percent are delayed). Every comparison uses the same test flights, so that differences between models come only from the information they use. The number of flights at each exclusion step is given in Appendix B.
 
 # Methods {#sec-methods}
 
-## Prediction time and cutoff
+## Prediction time and information sets
 
-Each prediction is made at a fixed time before the scheduled departure. We call this the prediction time, $h$. The cutoff is the scheduled departure time minus $h$. A clean predictor may use only information that exists at the cutoff. The main analysis uses $h = 2$ hours. @sec-res-time repeats the analysis for $h$ = 12, 6, 4, 2 and 1 hours and 30 minutes, on the same flights.
+Each prediction is made at a fixed prediction time before scheduled departure. The cutoff is the scheduled departure time minus the prediction time, and a clean predictor may use only information that exists at the cutoff. Our main analysis uses a prediction time of two hours. We repeat it at 12, 6, 4, and 1 hours and at 30 minutes, on the same flights. We assume that information is available as soon as it happens, as it is for an airline or an airport operations team. We test this assumption in @sec-res-robust.
 
-We assume that information is available at the moment it happens. For example, a flight's actual departure is known as soon as it takes place, and a weather report is known at its observation time. This assumption fits an airline or airport operations user, who sees these events in real time. @sec-res-robust tests delays of 15 and 60 minutes in this availability.
+The four information sets that we compare are listed in @tbl-sets. The clean set (C) contains 51 predictors in four groups. The schedule group (9 predictors) includes the carrier, origin, destination, day of week, scheduled departure and arrival hours, scheduled flight time, distance, and days to the nearest holiday. The history group (20 predictors) includes delay rates over the past 182, 28, and 7 days for the origin, destination, carrier, and route, as well as the share of delayed departures at the origin earlier on the same day, recent arrivals at the destination, and delay rates across all 10 airports. These rates count only flights that arrived before the cutoff. The weather group (16 predictors) comes from the latest METAR report at the origin and at the destination that is at most 120 minutes old at the cutoff, and covers wind speed, gusts, visibility, precipitation, thunderstorms, and snow or freezing rain.
 
-## Information sets
-
-@tbl-sets lists the four information sets. The clean set (C) contains four groups of predictors. Schedule predictors are the carrier, origin, destination, day of week, scheduled departure and arrival hours, scheduled flight time, distance and days to the nearest holiday. History predictors are delay rates over the past 182, 28 and 7 days by origin, destination, carrier and route, the share of delayed departures at the origin earlier on the same day, the recent arrival delay rate at the destination, and network-wide delay rates over the past 24 hours and 7 days; all of them use only flights that arrived before the cutoff. Weather predictors are the latest METAR report at the origin and at the destination that is at most 120 minutes old at the cutoff: wind speed, gusts, visibility, precipitation, and flags for thunderstorms and for snow or freezing rain.
-
-Rotation predictors describe the aircraft's earlier flights of the day, as known at the cutoff. We follow the same tail number back for at most 8 flights or 36 hours. We record the latest known state of this chain: whether the previous flight has landed, is in the air, or has not yet departed, and the most recent known delay. We then project this delay forward through the remaining scheduled flights, assuming that each turnaround needs at least 30 minutes. We also record the scheduled turnaround time before our flight. The clean set without rotation is the same set without these six rotation predictors.
+The rotation group (6 predictors) describes the aircraft's earlier flights of the day as they are known at the cutoff. We follow the tail number back for at most 8 flights or 36 hours. We then record whether the previous flight has landed, is in the air, or has not yet departed, as well as the latest known delay. We also project this delay forward through the remaining scheduled flights, assuming a minimum turnaround of 30 minutes, and record the scheduled turnaround time before our flight.
 
 | Set | Content | Known at the cutoff? |
 |:----|:--------|:---------------------|
@@ -86,134 +76,132 @@ Rotation predictors describe the aircraft's earlier flights of the day, as known
 | W (weather leak) | C, with the weather at departure time instead of at the cutoff | No |
 | WO (weather and operations leak) | W plus actual departure delay and taxi-out time | No |
 
-: Information sets. All four sets are evaluated on the same flights. {#tbl-sets}
+: Information sets. All sets are evaluated on the same flights. {#tbl-sets}
 
-In W, the weather predictors are taken from the latest METAR report at or before the scheduled departure time (at most 120 minutes old). This is the weather that a perfect forecast would give. A real forecast issued before the cutoff would be less accurate, so the gain from W is an upper bound on the gain from better weather information. In WO, we add the actual departure delay and the taxi-out time. Both are known only after the flight leaves the gate. Each leaky set is built on a clean set, so we can form W and WO with or without rotation predictors.
+In W, the weather predictors are taken from the latest report at or before scheduled departure. This is what a perfect forecast would give. Since a real forecast would be less accurate, the gain from W is an upper bound on what better weather information could add. WO adds two operational variables: the departure delay, which is the actual minus the scheduled departure time in minutes, and the taxi-out time, which is the number of minutes between leaving the gate and taking off. Both are known only after the flight has left. W and WO can be built with or without the rotation predictors.
 
 ## Models
 
-We use two model families, so that the conclusions do not depend on one model. The first is logistic regression with all predictors in the set, fitted by maximum likelihood without a penalty. The scheduled departure and arrival hours enter as natural splines with 5 degrees of freedom. The second is a random forest of 500 probability trees (R package ranger; Wright and Ziegler, 2017), with 3 candidate predictors per split and at least 300 flights per terminal node. We chose these random forest settings once, by validation AP, for the clean model without rotation at $h = 2$ hours, from a grid of 15 settings. We then kept them fixed for every information set, prediction time and model variant. Fixed settings make the comparisons fair, because the models differ only in the information they receive.
+We use two different kinds of model so that our conclusions do not depend on one of them. The first is a logistic regression that uses all predictors without a penalty, with the scheduled hours entered as natural splines with 5 degrees of freedom. This model has no settings to tune. The second is a random forest of 500 probability trees (R package ranger; Wright and Ziegler 2017), with 3 candidate predictors per split and at least 300 flights per terminal node. We chose these settings once, based on validation AP for the clean model without rotation at two hours, and then kept them fixed for every information set, prediction time, and evaluation. As a result, the models that we compare differ only in the information they receive.
 
-## Metrics and uncertainty
+## Evaluation metrics
 
-The main metric is average precision (AP), the area under the precision--recall curve. About 27% of validation flights are delayed. In this setting, accuracy rewards a model that predicts "on time" for every flight, which reaches 71.9% accuracy at the 0.5 threshold. AP measures how well a model ranks delayed flights above on-time flights. A model with no skill has an AP equal to the delay rate, 0.267. We also report the Brier score, the mean squared difference between the predicted probability and the outcome, which measures the quality of the probabilities.
+Our main metric is average precision (AP), the area under the precision–recall curve. AP was chosen because delayed flights are a minority. About 25 percent of test flights are delayed, so a model that predicts "on time" for every flight is already 75.5 percent accurate. AP instead measures how well a model ranks delayed flights above on-time flights. A model with no skill has an AP equal to the delay rate, which is 0.245 on the test period. We also report the Brier score, the mean squared difference between the predicted probability and the outcome, to check that our conclusions hold for the probabilities and not only for the ranking. Because the random forest probabilities stay too close to the middle, we recalibrate them with Platt scaling, fitted on out-of-bag training predictions, before computing Brier scores. This step does not change AP.
 
-We quantify uncertainty with a paired day-block bootstrap. We resample the 61 validation days with replacement, 1,000 times, and recompute every metric and every difference on each resample. All models use the same resampled days, so each leakage gain and each difference between leakage gains gets its own interval. Resampling whole days keeps the dependence between flights on the same day, for example from a storm or a network disruption. As a check, we also resample blocks of 7 consecutive days. We report 95% percentile intervals. These intervals describe variation across days in the validation period with the fitted models held fixed. They do not include variation from refitting the models or from a change of season.
+We measure uncertainty with a paired day-block bootstrap. We resample the 92 test days with replacement 1,000 times and recompute every metric and every difference on each resample. All models are scored on the same resampled days, which gives each leakage gain its own 95 percent interval. We resample whole days because flights on the same day are not independent: a storm, or a delay that spreads through the network, can affect many of them at once. The intervals describe variation across days with the fitted models held fixed.
 
-## Separation of tuning and final evaluation
+## Separation of tuning and final evaluation {#sec-methods-freeze}
 
-The validation set was used for several decisions: the random forest settings, the choice of predictors, and the design of the rotation predictors. Validation results can therefore be slightly optimistic, especially for the clean random forest. The leakage gains use the same settings on both sides of each difference, so most of this optimism cancels. The test set is the safeguard. Before we use it, we will fix all choices in a written plan, refit each model on January--June 2025, and evaluate once on July--September 2025.
-
-## Additional analyses
-
-We run three additional analyses. A grouped ablation removes one predictor group at a time from the clean model with rotation, and also fits each group alone. A reporting-delay analysis rebuilds the clean predictors as if weather reports and flight records become usable only 15 or 60 minutes after they occur. Finally, the random forest probabilities are too conservative: they stay too close to the middle. For Brier scores, we therefore recalibrate the random forest with Platt scaling. This method fits a logistic regression of the outcome on the logit of the random forest probability. We fit it on the out-of-bag predictions for the training flights, so the validation data are not used. Platt scaling does not change the order of the predictions, so it does not change AP. For logistic regression the same step has no effect, because a logistic regression is already calibrated on its own training data.
+We used the validation period to choose the random forest settings, the predictors, the design of the rotation features, and the analyses themselves. Validation results may therefore be slightly optimistic. To guard against this, we kept the test period untouched until all choices were made. On December 1, 2026, before fitting or scoring any model on the test period, we wrote every choice into a frozen plan (`final/FROZEN_PLAN.md` in our repository). We then refitted each model on the January to June data with the same settings and evaluated it once on the test period. Eight test flights belong to a carrier with no flights in the training data, which means the models cannot score them. We decided to drop these flights before using any test outcome. We did not change any choice after seeing the test results. Two robustness analyses, by reporting delay and by airport, were not part of the plan. We added them to the test evaluation afterwards, using the methods that we had already applied to the validation period.
 
 # Results {#sec-results}
 
-All results in this section are our own and come from the validation set (May--June 2025, 80,460 flights). Intervals are 95% intervals from the paired 1-day block bootstrap unless stated otherwise. Random forest Brier scores are after Platt scaling (see Methods).
+All results in this section are our own. Unless stated otherwise, they come from the test period (116,029 flights), with models fitted on the January to June data. Intervals are 95 percent intervals from the paired 1-day block bootstrap, and random forest Brier scores are computed after Platt scaling.
 
 ## Leakage gain two hours before departure {#sec-res-2h}
 
-@tbl-ap gives AP and Brier scores for all six information sets at $h = 2$ hours. The clean model with rotation reaches AP 0.604 with logistic regression and 0.620 with the random forest. Both values are far above the no-skill AP of 0.267.
+The AP and Brier score of each information set are presented in @tbl-ap. The clean model with rotation reaches an AP of 0.581 with logistic regression and 0.625 with the random forest, both far above the no-skill AP of 0.245.
 
 | Information set | LR AP | RF AP | LR Brier | RF Brier |
 |:----------------|------:|------:|---------:|---------:|
-| C without rotation | 0.455 | 0.470 | 0.180 | 0.176 |
-| W without rotation | 0.477 | 0.494 | 0.177 | 0.174 |
-| WO without rotation | 0.913 | 0.888 | 0.065 | 0.074 |
-| C (clean, with rotation) | 0.604 | 0.620 | 0.157 | 0.152 |
-| W with rotation | 0.619 | 0.634 | 0.153 | 0.150 |
-| WO with rotation | 0.913 | 0.882 | 0.065 | 0.075 |
+| C without rotation | 0.414 | 0.461 | 0.175 | 0.173 |
+| W without rotation | 0.437 | 0.478 | 0.172 | 0.170 |
+| WO without rotation | 0.917 | 0.890 | 0.058 | 0.072 |
+| C (clean, with rotation) | 0.581 | 0.625 | 0.152 | 0.146 |
+| W with rotation | 0.596 | 0.635 | 0.148 | 0.144 |
+| WO with rotation | 0.917 | 0.887 | 0.058 | 0.071 |
 
-: AP and Brier score by information set, $h = 2$ hours. Higher AP and lower Brier score are better. A constant prediction equal to the validation delay rate has a Brier score of 0.196. {#tbl-ap}
+: AP and Brier score by information set at two hours, test period. Higher AP and lower Brier score are better. A constant prediction equal to the delay rate has a Brier score of 0.185. {#tbl-ap}
 
-@fig-leak2h shows the leakage gains against the clean model with rotation. Leaked weather adds a small gain: 0.015 AP for logistic regression (interval 0.011 to 0.020) and 0.014 AP for the random forest (0.010 to 0.018). The intervals exclude zero, so the gain is real but small. Leaked departure information adds a large gain: 0.310 AP for logistic regression (0.293 to 0.328) and 0.262 AP for the random forest (0.249 to 0.276). With this information, AP rises from about 0.60 to about 0.90. The Brier scores tell the same story. Leaked weather lowers the Brier score by about 0.003, and leaked departure information lowers it by 0.092 (logistic regression) and 0.077 (random forest).
+@fig-leak2h shows the leakage gains against the clean model with rotation. Leaked weather adds 0.015 AP for logistic regression (interval 0.012 to 0.018) and 0.010 AP for the random forest (0.008 to 0.013). Both intervals exclude zero, so the gain is real, but it is small. Leaked departure information adds 0.336 AP (0.318 to 0.353) and 0.263 AP (0.249 to 0.277), respectively, which is more than 20 times the weather-leak gain. The Brier scores show the same pattern: leaked weather lowers the Brier score by 0.002 to 0.003, whereas leaked departure information lowers it by 0.094 for logistic regression and 0.075 for the random forest.
 
-![Leakage gain in AP at $h = 2$ hours, against the clean model with rotation, with 95% intervals. Left: weather leak (W − C). Right: weather and operations leak (WO − C). Both panels use the same horizontal scale, with different starting points.](results/regular/leakage_rotation/fig_leakage_gain_main.png){#fig-leak2h width=100%}
+The weather-leak gain is small because the clean model already has the latest weather report, and the weather two hours later is usually similar. The departure-information gain is large because a flight that leaves late usually arrives late.
+
+![Leakage gain in AP at two hours on the test period, against the clean model with rotation, with 95 percent intervals. Both panels use the same horizontal scale, with different starting points.](results_test/regular/leakage_rotation/fig_leakage_gain_main.png){#fig-leak2h width=95%}
 
 ## Leakage gain at different prediction times {#sec-res-time}
 
-@fig-horizon repeats the comparison at six prediction times, from 12 hours to 30 minutes before departure. The blue lines use the clean model with rotation. All four panels share one vertical scale, so the heights can be compared directly.
+@fig-horizon repeats this comparison at six prediction times, where the blue lines use the clean model with rotation. Both gains shrink as departure approaches. For logistic regression, the weather-leak gain falls from 0.051 AP at 12 hours to 0.015 at two hours and 0.004 at 30 minutes, while the departure-information gain falls from 0.534 to 0.336 and 0.279. The random forest follows the same pattern, with departure-information gains of 0.424, 0.263, and 0.204. All values and their intervals are given in @tbl-a1 in the appendix.
 
-Both leakage gains become smaller as departure approaches. For logistic regression, the weather-leak gain falls from 0.043 AP at 12 hours to 0.015 at 2 hours and 0.004 at 30 minutes. The departure-information gain falls from 0.478 at 12 hours to 0.310 at 2 hours and 0.252 at 30 minutes. The random forest shows the same pattern (0.438, 0.262 and 0.202 for the departure-information gain). @tbl-a1 in the appendix gives all values with intervals.
+The AP values themselves explain this pattern. The leaky model with departure information has almost the same AP at every prediction time (0.916 to 0.918 for logistic regression). The clean model, however, improves as departure approaches, from an AP of 0.382 at 12 hours to 0.639 at 30 minutes, because it knows more recent weather and more about the aircraft. Since the leakage gain is the gap between the two models, it shrinks.
 
-The reason is visible in the AP values themselves. The leaky model with departure information has almost the same AP at every prediction time (0.912 to 0.913 for logistic regression), because the departure delay dominates its predictions. The clean model improves as departure approaches, from AP 0.434 at 12 hours to 0.661 at 30 minutes, because it knows more recent weather and more about the aircraft's earlier flights. The leakage gain is the gap between the two, so it shrinks. The weather-leak gain shrinks for a similar reason: close to departure, the latest weather report at the cutoff is often the same report as the one at departure time.
-
-![Leakage gain in AP by prediction time, with 95% intervals. Rows: weather leak (W − C) and weather and operations leak (WO − C). Columns: logistic regression and random forest. Blue: clean model with rotation. Grey: clean model without rotation. All panels share the same vertical scale.](results/regular/leakage_horizon/fig_leakage_by_horizon.png){#fig-horizon width=100%}
+![Leakage gain in AP by prediction time on the test period, with 95 percent intervals. Rows: weather leak and weather and operations leak. Blue: clean model with rotation. Grey: clean model without rotation. All panels share the same vertical scale.](results_test/regular/leakage_horizon/fig_leakage_by_horizon.png){#fig-horizon width=88%}
 
 ## Leakage gain with and without rotation predictors {#sec-res-rotation}
 
-The grey lines in @fig-horizon use the clean model without rotation. Against this weaker clean model, the departure-information gain stays high at every prediction time: for logistic regression it is 0.502 at 12 hours, 0.458 at 2 hours and 0.423 at 30 minutes. The difference between the two clean models grows as departure approaches. It is 0.024 AP at 12 hours, 0.148 at 2 hours and 0.174 at 1 hour for logistic regression, and it reaches 0.192 at 30 minutes for the random forest. All of these intervals exclude zero.
+The grey lines in @fig-horizon use the clean model without rotation. Against this weaker model, the departure-information gain stays high at every prediction time: 0.562 at 12 hours, 0.503 at two hours, and 0.473 at 30 minutes for logistic regression. The difference between the two clean models also grows as departure approaches. For logistic regression, it is 0.028 AP at 12 hours, 0.167 at two hours, and 0.194 at 30 minutes. For the random forest, it is 0.038, 0.167, and 0.205. All of these intervals exclude zero. This is because the clean model without rotation improves little near departure (from an AP of 0.354 at 12 hours to 0.445 at 30 minutes), as most of the information that becomes available near departure is about the aircraft.
 
-@tbl-rotation gives the comparison at $h = 2$ hours. Without rotation predictors, the leakage gains are 40% to 70% larger than with them. The difference is clear for both models and both kinds of leak in AP. In Brier score, the departure-information gain also shrinks with rotation, by about 20% to 25%. The small weather-leak gain in Brier score does not shrink, and for the random forest the difference is not distinguishable from zero.
+The comparison at two hours is presented in @tbl-rotation. Without rotation predictors, the leakage gains are 50 to 70 percent larger, for both models and both leaks. In terms of Brier score, the departure-information gain shrinks by 20 to 25 percent once rotation is added, while the small weather-leak gain does not shrink.
 
 | Contrast | Model | AP gain, without rotation | AP gain, with rotation | Change in AP gain | Change in Brier gain |
 |:---------|:------|------:|------:|:------|:------|
-| W − C | LR | 0.022 | 0.015 | −0.006 [−0.009, −0.003] | −0.0005 [−0.0007, −0.0002] |
-| W − C | RF | 0.024 | 0.014 | −0.010 [−0.013, −0.007] | −0.0002 [−0.0004, 0.0001] |
-| WO − C | LR | 0.458 | 0.310 | −0.148 [−0.161, −0.136] | 0.023 [0.021, 0.025] |
-| WO − C | RF | 0.418 | 0.262 | −0.156 [−0.170, −0.143] | 0.025 [0.023, 0.027] |
+| W − C | LR | 0.023 | 0.015 | −0.008 [−0.011, −0.005] | −0.0005 [−0.0007, −0.0004] |
+| W − C | RF | 0.017 | 0.010 | −0.007 [−0.010, −0.004] | −0.0002 [−0.0004, 0.0000] |
+| WO − C | LR | 0.503 | 0.336 | −0.167 [−0.177, −0.158] | 0.023 [0.021, 0.025] |
+| WO − C | RF | 0.430 | 0.263 | −0.167 [−0.178, −0.157] | 0.025 [0.024, 0.027] |
 
-: Leakage gain at $h = 2$ hours against the clean model without and with rotation, and the change (with minus without), with 95% intervals. For Brier score, a negative gain means the leaky model has the better (lower) score, and a positive change means the gain becomes smaller. {#tbl-rotation}
+: Leakage gain at two hours on the test period against the clean model without and with rotation, and the change (with minus without), with 95 percent intervals. A negative Brier gain means the leaky model is better, so a positive change means the gain becomes smaller. {#tbl-rotation}
 
-The shrinkage is not only a ceiling effect. A ceiling effect would mean that AP cannot rise much further once the clean model is strong. Instead, adding rotation predictors to the leaky model with departure information does not change its AP at all (0.913 with and without rotation for logistic regression). The departure delay already contains the information in the rotation predictors: a late inbound aircraft leads to a late departure. Without rotation predictors, the clean model lacks this information, and the comparison counts it as part of the leakage.
+This shrinkage is not a ceiling effect. Adding rotation predictors to the leaky model with departure information does not change its AP, which is 0.917 with and without rotation for logistic regression. The departure delay already contains the rotation information, since a late inbound aircraft leads to a late departure. A clean model without rotation lacks this information, and the comparison therefore counts it as leakage.
 
 ## Which clean predictors matter {#sec-res-ablation}
 
-@tbl-ablation shows why the rotation predictors change the result so much. Removing them from the clean model costs about 0.15 AP. Removing any other group costs at most 0.023 AP. The rotation group alone reaches AP 0.550 (logistic regression) and 0.582 (random forest), which is more than the other three groups together (0.455 and 0.470, @tbl-ap). These drop-one losses measure the information that only one group provides. The groups overlap, so a small loss does not mean that a group is useless. For example, the random forest loses almost nothing without the history predictors, because it can recover similar information from other predictors.
+To understand why the rotation predictors matter so much, we removed one group of predictors at a time from the clean model, and also fitted each group alone. The results are presented in @fig-ablation, with the values in @tbl-b2. Removing the rotation group costs 0.167 AP for logistic regression and 0.164 AP for the random forest, whereas removing any other group costs at most 0.013 AP. The rotation group alone reaches an AP of 0.541 and 0.576, which is more than the other three groups together (0.414 and 0.461). These losses measure what only one group provides. Because the groups overlap, a small loss does not mean that a group is useless.
 
-| Predictor group | LR loss | RF loss | LR alone | RF alone |
-|:----------------|:--------|:--------|------:|------:|
-| Rotation | 0.148 [0.136, 0.161] | 0.151 [0.137, 0.166] | 0.550 | 0.582 |
-| History | 0.023 [0.017, 0.030] | 0.004 [−0.002, 0.010] | 0.414 | 0.405 |
-| Weather at the cutoff | 0.012 [0.007, 0.017] | 0.014 [0.010, 0.018] | 0.365 | 0.368 |
-| Schedule | 0.004 [−0.002, 0.009] | 0.007 [0.005, 0.008] | 0.396 | 0.391 |
+![Grouped ablation at two hours on the test period. Left: AP lost when one predictor group is removed from the clean model with rotation, with 95 percent intervals. Right: AP of a model with only that group. Both panels use the same horizontal scale.](results_test/regular/ablation/fig_ablation.png){#fig-ablation width=92%}
 
-: Grouped ablation at $h = 2$ hours. Loss = AP of the clean model with rotation minus AP without the group, with 95% intervals. Alone = AP of a model with only that group. {#tbl-ablation}
+## Agreement between validation and test results {#sec-res-agree}
 
-One comparison is worth noting. The weather at the cutoff, which is legitimate, adds 0.012 to 0.014 AP that no other group provides. This is about the same as the gain from the leaked weather at departure time (0.014 to 0.015 AP). Using the available weather well is worth about as much as knowing the future weather.
+@tbl-agree compares the main results on the validation and test periods. Our three conclusions hold in both periods: the weather-leak gain is small, the departure-information gain is large and shrinks towards departure, and both gains are larger against the clean model without rotation. The validation results at every prediction time are given in @tbl-a2.
+
+| Quantity at two hours | Model | Validation (May–June) | Test (July–September) |
+|:----------------------|:------|:-----------|:-----|
+| AP, clean model with rotation | LR | 0.604 | 0.581 |
+| | RF | 0.620 | 0.625 |
+| W − C, with rotation | LR | 0.015 [0.011, 0.020] | 0.015 [0.012, 0.018] |
+| | RF | 0.014 [0.010, 0.018] | 0.010 [0.008, 0.013] |
+| WO − C, with rotation | LR | 0.310 [0.293, 0.328] | 0.336 [0.318, 0.353] |
+| | RF | 0.262 [0.249, 0.276] | 0.263 [0.249, 0.277] |
+| Change in WO − C with rotation | LR | −0.148 [−0.161, −0.136] | −0.167 [−0.177, −0.158] |
+| | RF | −0.156 [−0.170, −0.143] | −0.167 [−0.178, −0.157] |
+| AP lost without rotation predictors | LR | 0.148 [0.136, 0.161] | 0.167 [0.158, 0.177] |
+| | RF | 0.151 [0.137, 0.166] | 0.164 [0.153, 0.175] |
+
+: Main results on the validation period (models fitted on January to April, 80,460 flights) and on the test period (models fitted on January to June, 116,029 flights), with 95 percent intervals. {#tbl-agree}
+
+We identify three differences between the two periods. First, the clean logistic regression is weaker on the test period (an AP of 0.581 compared with 0.604), so its departure-information gain is larger (0.336 compared with 0.310). Second, the weather-leak gain of the random forest is smaller on the test period (0.010 compared with 0.014 at two hours, and 0.027 compared with 0.043 at 12 hours). Third, on the test period, the logistic regression loses nothing without the history predictors and performs slightly better without the schedule predictors, whereas the validation losses were 0.023 and 0.004. This suggests that the carrier and airport effects it learns from January to June do not fully carry over to July to September. None of these differences changes a conclusion.
 
 ## Robustness checks {#sec-res-robust}
 
-The 7-day block bootstrap gives almost the same intervals as the 1-day version. For example, the change in the departure-information gain at 2 hours for logistic regression is −0.148 with interval −0.160 to −0.135 (1-day: −0.161 to −0.136). Appendix B gives the 7-day intervals for @tbl-rotation.
+We tested how sensitive our results are to four of our choices. First, we assumed that information is available as soon as it happens. To test this, we rebuilt the weather, history, and rotation predictors as if weather reports and flight records only became usable after a delay, and refitted the clean and leaky models (@tbl-b3). With a delay of 60 minutes, clean AP falls by 0.052 for logistic regression and 0.044 for the random forest. Almost all of this loss comes from the flight records, on which the rotation predictors rely. The leakage gains become larger, because a delay weakens the clean model more than the leaky models. For logistic regression, the weather-leak gain rises from 0.015 to 0.021, and the departure-information gain from 0.336 to 0.388. Our main estimates, which assume no delay, are therefore conservative.
 
-The reporting-delay analysis used the clean model without rotation and an earlier version of the sample (83,137 validation flights). With a 60-minute delay for both weather reports and flight records, clean AP falls by 0.013 to 0.017 across the models. The weather-leak gain therefore grows from about 0.02 to 0.033--0.039, and the departure-information gain stays at 0.45 to 0.47. With a 15-minute delay, clean AP falls by at most 0.004. Our main estimates assume no delay, so they are conservative for the weather leak. We have not yet repeated this analysis for the rotation predictors.
+Second, we computed the gains at two hours separately for each origin airport (@fig-airports). At every airport, the departure-information gain is large and the weather-leak gain is small. For logistic regression, the departure-information gain ranges from 0.28 at DFW to 0.42 at JFK, and it is larger where the clean model is weaker: clean AP is 0.50 at JFK and 0.66 at DFW. The weather-leak gain is largest at MCO (0.048), and its interval includes zero only at SFO. The validation period shows the same pattern for both of these checks.
 
-The exclusion of aircraft swaps matters mainly at long prediction times. With all flights included, the value of the rotation predictors at 2 hours is almost the same (0.156 AP compared with 0.148 for logistic regression), but at 12 hours it doubles (0.049 compared with 0.024). We have not yet repeated the leakage-gain analyses on all flights.
+Third, we repeated the bootstrap with blocks of 7 consecutive days. The intervals for the gains become wider (0.307 to 0.370 for the departure-information gain of logistic regression, compared with 0.318 to 0.353), while the intervals for the change with rotation stay almost the same (−0.180 to −0.156, compared with −0.177 to −0.158).
+
+Lastly, we examined the exclusion of aircraft swaps, on the validation period only. When swapped flights are included, the value of the rotation predictors is almost the same at two hours (0.156 AP compared with 0.148 for logistic regression), but it doubles at 12 hours (0.049 compared with 0.024). We did not repeat the leakage-gain analyses on all flights.
 
 # Discussion {#sec-discussion}
 
-## Answer to the question
+## The size of leakage depends on the clean model
 
-Information that is not available at prediction time inflates the measured performance of delay prediction, but by very different amounts for different kinds of information. Two hours before departure, the weather at departure time adds about 0.015 AP. This gain is small but clearly above zero. The actual departure delay and taxi-out time add about 0.26 to 0.31 AP, which is about half of the clean model's AP. A model that uses these variables answers a much easier question than the one a traveller or an airline needs to answer.
+Our results show that information that is not available at prediction time inflates measured performance, but by very different amounts. Two hours before departure, the weather at departure time adds 0.010 to 0.015 AP, which is small but clearly above zero. The actual departure delay and taxi-out time add 0.26 to 0.34 AP, about half of the clean model's AP. A model that uses these variables answers a much easier question than the one a traveller or an airline needs answered.
 
-The size of the inflation is not a fixed property of the leaked variables. It depends on the clean model it is compared with, in two ways. First, it depends on the prediction time: the earlier the prediction, the less the clean model knows, and the larger the leakage gain. Second, it depends on which legitimate information the clean model uses. A clean model without the aircraft's earlier flights misses the strongest legitimate predictor, and the comparison then attributes that missing information to the leak. At 2 hours this makes the leakage gains 40% to 70% larger.
+More importantly, the size of this inflation is not a fixed property of the leaked variables. It depends on the clean model in two ways. First, the earlier the prediction is made, the less the clean model knows, and the larger the leakage gain becomes. Second, a clean model without the aircraft's earlier flights misses the strongest legitimate predictor, so the comparison attributes that missing information to the leak. At two hours, this makes the gains 50 to 70 percent larger. We therefore suggest that leakage be measured against a clean model that uses all the information available at the intended prediction time, and that this time be stated.
 
-A practical rule follows. Leakage should be measured against a clean model that uses all the information available at the intended prediction time, and the prediction time should be stated. Otherwise, the measured leakage mixes two things: the value of the leaked information, and the information that the clean model failed to use.
+## Limitations and future directions
 
-## What population and setting the results represent
+Our results describe completed flights between 10 large U.S. hubs from May to September 2025, for a user who sees flight events and weather reports as they happen. They are also predictive, not causal: a leakage gain measures how much the leaked information improves the ranking of delayed flights, not how much weather or departure delay causes arrival delays.
 
-The results describe completed, non-diverted flights between 10 large U.S. hubs in May and June 2025, after excluding flights that follow a recorded aircraft swap. The predictions are made by a user who sees flight events and weather reports as they happen, such as an airline or airport operations team. The results may not hold for smaller airports, for other seasons, or for a passenger who relies on public data that are released weeks later.
+The main limitation of our study is its setting. We consider only 10 hub airports, flights without aircraft swaps, and one spring and summer. Since swapped flights occur mostly on disrupted days, our results describe regular operations best. Although the same pattern holds at each of the 10 hubs (@fig-airports), it may differ at regional airports, on badly disrupted days, and in winter. Future work could extend the comparison to more airports and to a full year.
 
-## Limitations
+A second limitation concerns the information that we give the clean model. We assume that information is available as soon as it happens, and we use weather observations, not forecasts. Reporting delays make the leakage gains larger (@tbl-b3), so our estimates are conservative in this respect. In contrast, a real forecast would give the clean model part of the leaked weather information, so our weather-leak gain is an upper bound. Future work could add real forecasts to the clean model to measure how much of this gain remains.
 
-Several limitations could change the size of the numbers, although we do not expect them to change the direction of the conclusions.
-
-1. The validation set was used to choose the random forest settings, the predictors and the design of the rotation predictors. Validation performance can therefore be optimistic. The test set (July--September 2025) will give an independent check.
-2. The intervals are conditional on the fitted models and on the 61 validation days. They do not include the variation from refitting the models or from a change of season. The validation delay rate (26.7%) is higher than the training rate (19.1%), which already shows a seasonal shift.
-3. We assume that information is available at the moment it happens. A 60-minute reporting delay lowers clean AP by up to 0.017 and makes the weather-leak gain larger. We have tested this only for the clean model without rotation.
-4. The clean model uses weather observations, not weather forecasts. A terminal aerodrome forecast (TAF) for the departure time is issued before the cutoff but is not used. The weather-leak gain is therefore an upper bound on what better weather information could add, and a clean model with forecasts would reduce it further.
-5. Cancelled and diverted flights are excluded. Cancellations cluster on the most disrupted days, so the study understates how hard the full prediction problem is.
-6. For flights that follow regular rotations, we assume that the recorded aircraft is the planned aircraft. We have not repeated the leakage analyses on the full sample, which includes aircraft swaps.
-7. The random forest probabilities needed recalibration (see Methods). AP is not affected, but random forest Brier scores without recalibration would be higher than those reported here.
-
-## Interpretation of the contrasts
-
-Our contrasts are predictive, not causal. A leakage gain measures how much the leaked information improves the ranking of delayed flights by these fitted models in this period. It does not measure how much the weather or the departure delay causes arrival delays.
+In addition, our evaluation has three limits. First, the validation period was used for our analysis choices. The test period was not, and it confirms our conclusions, but the reporting-delay and airport analyses were added to the test evaluation after the frozen plan, and the aircraft-swap check uses the validation period only. Second, our intervals are conditional on the fitted models and on the days in the evaluation period, so they do not include variation from refitting the models or from a change of season. Third, the logistic regression has no penalty and is weaker on the test period, which suggests some overfitting to carrier and airport effects. However, both sides of each gain use the same model, and the random forest leads to the same conclusions. Platt scaling also improved the Brier score of the leaky random forest models on the test period, but not that of the clean ones (Appendix B).
 
 # Conclusion {#sec-conclusion}
 
-We measured how much leaked information inflates flight-delay prediction, on the same flights, with a fixed prediction time and paired intervals. Two hours before departure, leaked weather adds about 0.015 AP, and leaked departure information adds about 0.26 to 0.31 AP. These gains become smaller as departure approaches, because the clean model knows more. They become larger when the clean model leaves out the aircraft's earlier flights, because the comparison then counts legitimate information as leakage. Studies that report the effect of leakage should therefore state the prediction time and compare with a clean model that uses all information available at that time. The single evaluation on the July--September 2025 test set will show whether these validation results hold in a later season.
+It is easy to build a flight-delay model that looks accurate, and harder to build one that could be used before the flight leaves. This paper measured the difference between the two on the same flights, with a fixed prediction time and paired intervals. On a test period that we used once, two hours before departure, leaked weather adds 0.010 to 0.015 AP, and leaked departure information adds 0.26 to 0.34 AP. These gains shrink as departure approaches, and they grow when the clean model leaves out the aircraft's earlier flights. The validation period leads to the same conclusions. We encourage studies that report the effect of leakage to state the prediction time and to compare against a clean model that uses all the information available at that time.
 
 # References {.unnumbered}
 
@@ -245,6 +233,23 @@ Wright, M. N. and Ziegler, A. (2017). ranger: A fast implementation of random fo
 
 | Model | Time | W − C, with | WO − C, with | WO − C, without | Change in WO − C |
 |:------|:-----|:------------|:-------------|:----------------|:-----------------|
+| LR | 12 h | 0.051 [0.042, 0.059] | 0.534 [0.511, 0.555] | 0.562 [0.537, 0.583] | −0.028 [−0.031, −0.025] |
+| LR | 6 h | 0.039 [0.031, 0.047] | 0.491 [0.468, 0.510] | 0.542 [0.519, 0.563] | −0.052 [−0.056, −0.047] |
+| LR | 4 h | 0.028 [0.022, 0.034] | 0.435 [0.414, 0.455] | 0.531 [0.506, 0.552] | −0.096 [−0.103, −0.090] |
+| LR | 2 h | 0.015 [0.012, 0.018] | 0.336 [0.318, 0.353] | 0.503 [0.480, 0.525] | −0.167 [−0.177, −0.158] |
+| LR | 1 h | 0.007 [0.006, 0.009] | 0.288 [0.271, 0.304] | 0.483 [0.461, 0.506] | −0.196 [−0.206, −0.185] |
+| LR | 30 min | 0.004 [0.003, 0.005] | 0.279 [0.263, 0.295] | 0.473 [0.450, 0.496] | −0.194 [−0.205, −0.183] |
+| RF | 12 h | 0.027 [0.021, 0.034] | 0.424 [0.405, 0.442] | 0.462 [0.441, 0.483] | −0.038 [−0.043, −0.034] |
+| RF | 6 h | 0.023 [0.017, 0.029] | 0.393 [0.375, 0.412] | 0.452 [0.431, 0.473] | −0.059 [−0.065, −0.054] |
+| RF | 4 h | 0.018 [0.014, 0.022] | 0.345 [0.327, 0.363] | 0.446 [0.425, 0.468] | −0.101 [−0.108, −0.094] |
+| RF | 2 h | 0.010 [0.008, 0.013] | 0.263 [0.249, 0.277] | 0.430 [0.409, 0.451] | −0.167 [−0.178, −0.157] |
+| RF | 1 h | 0.005 [0.004, 0.006] | 0.233 [0.221, 0.247] | 0.417 [0.396, 0.438] | −0.184 [−0.195, −0.172] |
+| RF | 30 min | 0.003 [0.002, 0.004] | 0.204 [0.193, 0.217] | 0.410 [0.389, 0.431] | −0.205 [−0.217, −0.194] |
+
+: AP leakage gain by prediction time on the test period (July–September 2025), with 95 percent intervals (paired 1-day block bootstrap, 1,000 resamples). "With" and "without" refer to rotation predictors in the clean model. Change = WO − C gain with rotation minus WO − C gain without rotation. {#tbl-a1}
+
+| Model | Time | W − C, with | WO − C, with | WO − C, without | Change in WO − C |
+|:------|:-----|:------------|:-------------|:----------------|:-----------------|
 | LR | 12 h | 0.043 [0.031, 0.056] | 0.478 [0.455, 0.504] | 0.502 [0.478, 0.530] | −0.024 [−0.028, −0.021] |
 | LR | 6 h | 0.040 [0.029, 0.051] | 0.459 [0.441, 0.481] | 0.502 [0.480, 0.526] | −0.043 [−0.048, −0.036] |
 | LR | 4 h | 0.027 [0.020, 0.034] | 0.407 [0.388, 0.429] | 0.488 [0.463, 0.513] | −0.081 [−0.089, −0.073] |
@@ -258,33 +263,93 @@ Wright, M. N. and Ziegler, A. (2017). ranger: A fast implementation of random fo
 | RF | 1 h | 0.007 [0.006, 0.009] | 0.228 [0.216, 0.241] | 0.402 [0.378, 0.427] | −0.174 [−0.190, −0.159] |
 | RF | 30 min | 0.006 [0.005, 0.008] | 0.202 [0.191, 0.215] | 0.394 [0.370, 0.421] | −0.192 [−0.210, −0.176] |
 
-: AP leakage gain by prediction time, with 95% intervals (paired 1-day block bootstrap, 1,000 resamples). "With" and "without" refer to rotation predictors in the clean model. Change = WO − C gain with rotation minus WO − C gain without rotation. {#tbl-a1}
+: AP leakage gain by prediction time on the validation period (May–June 2025, models fitted on January to April). The columns are the same as in @tbl-a1. {#tbl-a2}
 
-# Appendix B. Additional checks {.unnumbered}
+# Appendix B. Additional tables, figures and checks {.unnumbered}
 
-**Seven-day blocks.** With 7-day circular blocks, the changes in AP gain at $h = 2$ hours (@tbl-rotation) have intervals of [−0.009, −0.004] (W − C, LR), [−0.013, −0.007] (W − C, RF), [−0.160, −0.135] (WO − C, LR) and [−0.168, −0.144] (WO − C, RF). These are almost the same as the 1-day intervals.
+## Number of flights {.unnumbered}
 
-**Random forest recalibration.** Before recalibration, the calibration slope of the random forest on validation data is 1.46 to 2.19 across the six information sets, where 1 is ideal and values above 1 mean that the probabilities are too close to the middle. After Platt scaling the slope is 0.99 to 1.10. @tbl-b1 compares Brier scores. Platt scaling leaves AP unchanged. Isotonic regression gives similar Brier scores but lowers AP by 0.004 to 0.010, because it creates ties among the predictions, so we use Platt scaling. With either version of the random forest, the departure-information gain in Brier score shrinks when rotation predictors are added (raw: +0.019; Platt-scaled: +0.025).
+@tbl-b0 gives the number of flights at each exclusion step.
+
+| Step | January--June 2025 | July--September 2025 |
+|:-----|------:|------:|
+| Flights between the 10 hubs | 237,138 | 122,896 |
+| Completed and not diverted | 234,307 | 120,739 |
+| Complete predictors at all six prediction times, and all leaked variables | 233,125 | 119,825 |
+| Regular rotations (no recorded aircraft swap) | 227,142 | 116,037 |
+| Carrier present in the training data | 227,142 | 116,029 |
+
+: Number of flights after each exclusion step. The last row is the sample used in every analysis. January--June is the training data for the test evaluation; in the development analysis it is split into 146,682 training flights (January--April) and 80,460 validation flights (May--June). {#tbl-b0}
+
+## Grouped ablation {.unnumbered}
+
+@tbl-b2 gives the values shown in @fig-ablation.
+
+| Predictor group | LR loss | RF loss | LR alone | RF alone |
+|:----------------|:--------|:--------|------:|------:|
+| Rotation | 0.167 [0.158, 0.177] | 0.164 [0.153, 0.175] | 0.541 | 0.576 |
+| History | −0.001 [−0.006, 0.004] | 0.005 [0.000, 0.011] | 0.386 | 0.423 |
+| Weather at the cutoff | 0.013 [0.010, 0.017] | 0.003 [0.001, 0.005] | 0.349 | 0.355 |
+| Schedule | −0.010 [−0.016, −0.004] | 0.007 [0.005, 0.009] | 0.370 | 0.394 |
+
+: Grouped ablation at 2 hours on the test period. Loss = AP of the clean model with rotation minus AP without the group, with 95% intervals. Alone = AP of a model with only that group. {#tbl-b2}
+
+## Reporting delays {.unnumbered}
+
+@tbl-b3 gives the reporting-delay results on the test period (@sec-res-robust). The weather, history and rotation predictors are rebuilt as if a weather report or a flight record became usable only after the delay. The clean, W and WO models with rotation are refitted on these predictors, so each leakage gain measures only the leaked variables. Under a delay, at most 162 of 343,171 flights have no complete weather report; their missing weather values are set to the training median. On the validation period, a 60-minute delay for both sources lowers clean AP by 0.053 (logistic regression) and 0.047 (random forest), and gives leakage gains of 0.019 (W − C) and 0.36 and 0.31 (WO − C).
+
+| Delay: weather / flight records | Model | Clean AP (change from no delay) | W − C | WO − C |
+|:------|:--|:------------|:-----------|:-----------|
+| None | LR | 0.581 | 0.015 [0.012, 0.018] | 0.336 [0.318, 0.353] |
+| 15 / 15 min | LR | 0.568 (−0.013 [−0.015, −0.011]) | 0.017 [0.013, 0.021] | 0.349 [0.330, 0.367] |
+| 30 / 30 min | LR | 0.555 (−0.027 [−0.030, −0.024]) | 0.019 [0.015, 0.023] | 0.363 [0.343, 0.382] |
+| 60 / 60 min | LR | 0.529 (−0.052 [−0.056, −0.048]) | 0.021 [0.017, 0.026] | 0.388 [0.368, 0.407] |
+| 60 / 0 min | LR | 0.576 (−0.006 [−0.008, −0.004]) | 0.021 [0.017, 0.025] | 0.342 [0.323, 0.359] |
+| 0 / 60 min | LR | 0.536 (−0.046 [−0.050, −0.042]) | 0.015 [0.011, 0.019] | 0.382 [0.362, 0.401] |
+| None | RF | 0.625 | 0.010 [0.008, 0.013] | 0.263 [0.249, 0.277] |
+| 15 / 15 min | RF | 0.614 (−0.010 [−0.012, −0.009]) | 0.012 [0.009, 0.015] | 0.272 [0.258, 0.287] |
+| 30 / 30 min | RF | 0.603 (−0.022 [−0.024, −0.020]) | 0.013 [0.011, 0.016] | 0.284 [0.269, 0.300] |
+| 60 / 60 min | RF | 0.580 (−0.044 [−0.048, −0.041]) | 0.015 [0.012, 0.019] | 0.306 [0.290, 0.323] |
+| 60 / 0 min | RF | 0.621 (−0.004 [−0.005, −0.003]) | 0.014 [0.011, 0.017] | 0.267 [0.253, 0.281] |
+| 0 / 60 min | RF | 0.585 (−0.040 [−0.043, −0.036]) | 0.011 [0.008, 0.013] | 0.301 [0.286, 0.318] |
+
+: Reporting-delay sensitivity at 2 hours on the test period, clean model with rotation, with 95% intervals. {#tbl-b3}
+
+## Origin airports {.unnumbered}
+
+@fig-airports shows the leakage gains at 2 hours for each origin airport on the test period (@sec-res-robust). These are 10 subgroup comparisons with wide intervals, so the pattern is more reliable than the value for one airport. On the validation period the departure-information gain for logistic regression is between 0.25 (DFW) and 0.38 (LAX), and the weather-leak gain is again largest at MCO (0.051).
+
+![Leakage gain in AP at 2 hours by origin airport on the test period, against the clean model with rotation, with 95% intervals. Dotted lines: the gains for all airports together. Both panels use the same horizontal scale, with different starting points.](results_test/regular/leakage_rotation/fig_airport_heterogeneity.png){#fig-airports width=100%}
+
+## Seven-day blocks {.unnumbered}
+
+With 7-day circular blocks, the changes in AP gain at 2 hours on the test period (@tbl-rotation) have intervals of [−0.011, −0.005] (W − C, LR), [−0.010, −0.004] (W − C, RF), [−0.180, −0.156] (WO − C, LR) and [−0.182, −0.153] (WO − C, RF).
+
+## Random forest recalibration {.unnumbered}
+
+The calibration slope is 1 for an ideal model, and values above 1 mean that the probabilities are too close to the middle. On the validation period, the slope of the random forest is 1.46 to 2.19 across the six information sets before recalibration and 0.99 to 1.10 after Platt scaling. On the test period, it is 1.46 to 2.46 before and 1.03 to 1.27 after. On validation data, isotonic regression gives similar Brier scores but lowers AP by 0.004 to 0.010 through ties, so we use Platt scaling. @tbl-b1 compares Brier scores on the test period. Platt scaling improves the Brier score of the leaky models. It does not improve the Brier score of the clean models, and for the clean model without rotation the score is slightly worse. With either version, the departure-information gain in Brier score shrinks when rotation predictors are added (raw: 0.019; Platt-scaled: 0.025).
 
 | Information set | RF raw | RF Platt-scaled | Logistic regression |
 |:----------------|------:|------:|------:|
-| C without rotation | 0.179 | 0.176 | 0.180 |
-| C (clean, with rotation) | 0.156 | 0.152 | 0.157 |
-| WO without rotation | 0.094 | 0.074 | 0.065 |
-| WO with rotation | 0.091 | 0.075 | 0.065 |
+| C without rotation | 0.169 | 0.173 | 0.175 |
+| C (clean, with rotation) | 0.146 | 0.146 | 0.152 |
+| WO without rotation | 0.088 | 0.072 | 0.058 |
+| WO with rotation | 0.084 | 0.071 | 0.058 |
 
-: Random forest Brier score before and after Platt scaling, $h = 2$ hours. {#tbl-b1}
+: Random forest Brier score before and after Platt scaling at 2 hours, test period. {#tbl-b1}
 
 # Appendix C. Reproducibility {.unnumbered}
 
-The repository is [link to be added]. The README describes the order of the scripts. Raw BTS and METAR files are not redistributed; the scripts download them from the public sources listed in the references. Data download and preparation use Python 3 (standard library only). All modelling uses R 4.5.3 with ranger 0.18.0 and dplyr 1.2.1.
+The repository is <https://github.com/cocoUofT/DataLeakage-FlightDelay>. The file `final/README.md` describes the order of the scripts. Raw BTS and METAR files are not redistributed; the scripts download them from the public sources listed in the references. Data download and preparation use Python 3 (standard library only). All modelling uses R 4.5.3 with ranger 0.18.0 and dplyr 1.2.1.
 
-The main results come from the following scripts in `final/R/`, run from the repository root. Scripts 01--05 build the predictors at each prediction time and fit the clean models with and without rotation. Script 06 fits the six information sets at $h = 2$ hours. Script 07 computes Brier contrasts and 7-day block intervals. Script 08 recalibrates the random forest. Script 09 runs the grouped ablation. Script 10 draws @fig-leak2h. Script 11 fits all information sets at every prediction time and draws @fig-horizon. Each results folder under `final/results/regular/` contains a summary file (for example `leakage_horizon_results.md`) with every number used in this report.
+The scripts are in `final/R/` and run from the repository root. Scripts 01--05 build the predictors at each prediction time and fit the clean models with and without rotation. Script 06 fits the six information sets at two hours. Script 07 computes Brier contrasts and 7-day block intervals. Script 08 recalibrates the random forest. Script 09 runs the grouped ablation. Script 10 draws @fig-leak2h. Script 11 fits all information sets at every prediction time and draws @fig-horizon. Script 12 runs the airport analysis, and script 13 the reporting-delay analysis.
 
-The random forest uses seed 924. Bootstrap resample $b$ uses seed $30000 + b$ for 1-day blocks and $36000 + b$ for 7-day blocks, so all comparisons use the same resampled days. Long jobs are split into steps that each run in under three minutes on a laptop.
+The test evaluation uses the same scripts in a test mode, which three environment variables switch on (`final/R/final_helpers.R`). The command `bash final/run_test_evaluation.sh` runs the whole test evaluation: scripts 01, 02, 03 (flight lists), 11, 10, 14 (grouped ablation and @fig-ablation), 12 and 13 in test mode, and then script 15, which writes the main validation and test results side by side. The frozen plan is `final/FROZEN_PLAN.md`; its addendum lists the two analyses that were added afterwards. Validation results are under `final/results/regular/` and test results under `final/results_test/regular/`. Each results folder contains a summary file (for example `leakage_horizon_results.md`) with the numbers used in this report.
+
+The random forest uses seed 924. Bootstrap resample $b$ uses seed $30000 + b$ for 1-day blocks and $36000 + b$ for 7-day blocks, so all comparisons use the same resampled days. Long jobs are split into steps that each run in under three minutes on a laptop; the whole test evaluation takes about one and a half hours.
 
 # Appendix D. Contributions and use of AI tools {.unnumbered}
 
-[Contribution statement to be completed by the team: who did data preparation, feature construction, modelling, the weather subgroup analysis, the presentation and the report.]
+[Contribution statement to be completed by the team: who did data preparation, feature construction, modelling, the weather subgroup analysis, the airport analysis, the presentation and the report.]
 
 We used Claude (Anthropic), an AI assistant, to help write and run R code for the final-study analyses, to search the literature, and to draft the presentation slides and this report. The team chose the research question and the design, checked the code and results, and is responsible for the content.
