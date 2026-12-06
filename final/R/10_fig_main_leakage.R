@@ -6,11 +6,24 @@
 #   fig_leakage_gain_both.png : clean model with and without rotation
 # Output: final/results/regular/leakage_rotation/fig_leakage_gain_{main,both}.png
 # Run from the project root: Rscript final/R/10_fig_main_leakage.R
+#   In test mode (final_helpers.R) the gains are read from step 11's contrasts.csv at 2 h and the figures go to
+#   final/results_test/regular/leakage_rotation/.
 suppressPackageStartupMessages({ library(dplyr); library(readr); library(ggplot2) })
 source("final/R/final_helpers.R")
 OUT <- file.path(pop_dir("regular"), "leakage_rotation")
-g_all <- read_csv(file.path(OUT, "leakage_gains.csv"), show_col_types = FALSE)
-n <- nrow(readRDS(file.path(FINAL_DATA, "leakage_rotation_h120.rds")) %>% filter(split == "validation"))
+dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
+if (EVAL_SPLIT == "test") {   # test mode: the 2 h gains come from step 11 (same contrasts, same bootstrap draws)
+  g_all <- read_csv(file.path(pop_dir("regular"), "leakage_horizon", "contrasts.csv"), show_col_types = FALSE) %>%
+    filter(metric == "AP", horizon == 120, block_days == 1, baseline != "change") %>%
+    transmute(model, leak, baseline, ap_gain = estimate, ap_lo = lo, ap_hi = hi)
+  n <- sum(readRDS(file.path(FINAL_DATA, "leak_horizon", "data_h120.rds"))$split == "test")
+} else {
+  g_all <- read_csv(file.path(OUT, "leakage_gains.csv"), show_col_types = FALSE)
+  n <- nrow(readRDS(file.path(FINAL_DATA, "leakage_rotation_h120.rds")) %>% filter(split == "validation"))
+}
+# x-axis span of each figure (the same in both panels); the test gains need a slightly wider span
+SPAN_MAIN <- if (EVAL_SPLIT == "test") 0.14 else 0.12
+SPAN_BOTH <- if (EVAL_SPLIT == "test") 0.35 else 0.30
 MODEL_LABEL <- c(lr = "Logistic regression", rf = "Random forest")
 LEAK_LABEL <- c(W = "Weather Leakage:\nAP(W) − AP(C)", WO = "Weather + Operational Leakage:\nAP(WO) − AP(C)")
 BASE_LABEL <- c(base = "Clean model without rotation", rot = "Clean model with aircraft rotation")
@@ -47,11 +60,11 @@ leak_fig <- function(g, span, step, color_var, colors, subtitle, dodge = 0) {
          title = "Apparent Performance Gain by Information Leakage Condition", subtitle = subtitle) +
     theme_viz + theme(panel.spacing.x = unit(2, "lines"), plot.margin = margin(10, 18, 10, 10))
 }
-sub_main <- sprintf("Clean model includes aircraft rotation; prediction 2 h before departure; validation May–Jun 2025 (n = %s).", format(n, big.mark = ","))
-p1 <- leak_fig(g_all %>% filter(baseline == "rot"), span = 0.12, step = 0.02, color_var = "model",
+sub_main <- sprintf("Clean model includes aircraft rotation; prediction 2 h before departure; %s (n = %s).", EVAL_LABEL, format(n, big.mark = ","))
+p1 <- leak_fig(g_all %>% filter(baseline == "rot"), span = SPAN_MAIN, step = 0.02, color_var = "model",
                colors = setNames(c("#2a78d6", "#1baf7a"), MODEL_LABEL), subtitle = sub_main)
 ggsave(file.path(OUT, "fig_leakage_gain_main.png"), p1, width = 9.5, height = 3.8, dpi = 300, bg = "white")
-sub_both <- sprintf("Prediction 2 h before departure; regular-rotation flights, validation May–Jun 2025 (n = %s).", format(n, big.mark = ","))
-p2 <- leak_fig(g_all, span = 0.30, step = 0.05, color_var = "base", colors = setNames(c("#8c8b87", "#2a78d6"), BASE_LABEL),
+sub_both <- sprintf("Prediction 2 h before departure; regular-rotation flights, %s (n = %s).", EVAL_LABEL, format(n, big.mark = ","))
+p2 <- leak_fig(g_all, span = SPAN_BOTH, step = 0.05, color_var = "base", colors = setNames(c("#8c8b87", "#2a78d6"), BASE_LABEL),
                subtitle = sub_both, dodge = 0.5)
 ggsave(file.path(OUT, "fig_leakage_gain_both.png"), p2, width = 10, height = 4.6, dpi = 270, bg = "white")
