@@ -1,6 +1,6 @@
 # Heterogeneity of leakage gain across the 10 hub airports (2 h, clean model with rotation, validation May–Jun 2025)
 
-Total validation flights: n = 80,460 across 10 origin airports. Paired 1-day block bootstrap (1000 reps).
+Total evaluation flights: n = 80,460 across 10 origin airports. Paired 1-day block bootstrap (1000 reps).
 
 | Origin | Flights | Delay rate | Clean AP (LR / RF) | W − C (LR) | W − C (RF) | WO − C (LR) | WO − C (RF) |
 |---|---:|---:|---:|---|---|---|---|

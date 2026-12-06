@@ -32,7 +32,20 @@ MODELS <- c("lr", "rf")
 MODEL_LABEL <- c(lr = "Logistic regression", rf = "Random forest")
 
 # 1. Load saved predictions from step 6 first, then join metadata by flight_id
-preds <- bind_rows(lapply(list.files(PRED, pattern = "^(lr|rf)_.*\\.rds$", full.names = TRUE), readRDS))
+# In test mode (final_helpers.R) the 2 h predictions and the flight metadata come from step 11
+# (final/data/test/leak_horizon/), which holds the same six sets for the test evaluation.
+TEST_MODE <- EVAL_SPLIT == "test"
+if (TEST_MODE) {
+  dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
+  WD <- file.path(FINAL_DATA, "leak_horizon")
+  preds <- bind_rows(lapply(SETS, function(s) {
+    p <- readRDS(file.path(WD, sprintf("pred_h120_%s.rds", s)))
+    bind_rows(tibble(flight_id = p$flight_id, model = "lr", set = s, p = p$lr),
+              tibble(flight_id = p$flight_id, model = "rf", set = s, p = p$rf))
+  }))
+} else {
+  preds <- bind_rows(lapply(list.files(PRED, pattern = "^(lr|rf)_.*\\.rds$", full.names = TRUE), readRDS))
+}
 stopifnot(nrow(preds) > 0)
 
 wide_preds <- preds %>%
@@ -40,13 +53,18 @@ wide_preds <- preds %>%
   select(flight_id, key, p) %>%
   pivot_wider(names_from = key, values_from = p)
 
-meta <- read_csv(
-  file.path(CLOSED10, "model_table_dev.csv.gz"),
-  col_select = c("flight_id", "FlightDate", "Origin", "ArrDel15"),
-  show_col_types = FALSE
-) %>%
-  filter(flight_id %in% wide_preds$flight_id) %>%
-  mutate(Origin = as.character(Origin))
+meta <- if (TEST_MODE) {
+  readRDS(file.path(WD, "data_h120.rds")) %>% filter(split == "test") %>%
+    transmute(flight_id, FlightDate, Origin = as.character(Origin), ArrDel15)
+} else {
+  read_csv(
+    file.path(CLOSED10, "model_table_dev.csv.gz"),
+    col_select = c("flight_id", "FlightDate", "Origin", "ArrDel15"),
+    show_col_types = FALSE
+  ) %>%
+    filter(flight_id %in% wide_preds$flight_id) %>%
+    mutate(Origin = as.character(Origin))
+}
 
 wide <- wide_preds %>%
   inner_join(meta, by = "flight_id") %>%
@@ -140,7 +158,9 @@ fig_df <- res_all %>%
     leak = factor(LEAK_LABEL[leak], levels = LEAK_LABEL)
   )
 
-pooled <- read_csv(file.path(OUT, "leakage_gains.csv"), show_col_types = FALSE) %>%
+pooled <- (if (TEST_MODE) read_csv(file.path(pop_dir(POP), "leakage_horizon", "contrasts.csv"), show_col_types = FALSE) %>%
+             filter(metric == "AP", horizon == 120, block_days == 1, baseline != "change") %>% rename(ap_gain = estimate) else
+             read_csv(file.path(OUT, "leakage_gains.csv"), show_col_types = FALSE)) %>%
   filter(baseline == "rot") %>%
   mutate(
     model = factor(MODEL_LABEL[model], levels = MODEL_LABEL),
@@ -167,9 +187,11 @@ MODEL_COL <- setNames(c("#2a78d6", "#1baf7a"), MODEL_LABEL)
 
 # equal-span panels (same scale, different starting points), as in 10_fig_main_leakage.R:
 # the weather panel starts just below its lowest CI bound, the operational panel likewise
-SPAN <- 0.30; STEP <- 0.05
+STEP <- 0.05
 w_lab <- LEAK_LABEL[["W"]]; wo_lab <- LEAK_LABEL[["WO"]]
 start_of <- function(lab) floor((min(fig_df$ap_lo[fig_df$leak == lab]) - STEP / 2) / STEP) * STEP
+need_of <- function(lab) ceiling((max(fig_df$ap_hi[fig_df$leak == lab]) - start_of(lab)) / STEP + 1e-9) * STEP
+SPAN <- max(0.30, need_of(w_lab), need_of(wo_lab))   # one span for both panels; 0.30 unless an interval needs more
 lims <- data.frame(leak = factor(rep(LEAK_LABEL, each = 2), levels = LEAK_LABEL),
                    x = round(c(start_of(w_lab), start_of(w_lab) + SPAN, start_of(wo_lab), start_of(wo_lab) + SPAN), 10))
 stopifnot(max(fig_df$ap_hi[fig_df$leak == w_lab]) < lims$x[2], max(fig_df$ap_hi[fig_df$leak == wo_lab]) < lims$x[4])
@@ -195,8 +217,8 @@ p <- ggplot(fig_df, aes(x = ap_gain, y = Origin, color = model)) +
     y = "Origin Hub Airport",
     title = "Apparent Leakage Gain Across the 10 U.S. Hub Airports",
     subtitle = sprintf(
-      "Clean model includes rotation; prediction 2 h before departure; validation May–Jun 2025 (total n = %s). Dotted = pooled gain. Both panels share one scale.",
-      format(nrow(wide), big.mark = ",")
+      "Clean model includes rotation; prediction 2 h before departure; %s (total n = %s). Dotted = pooled gain. Both panels share one scale.",
+      EVAL_LABEL, format(nrow(wide), big.mark = ",")
     )
   ) +
   theme_viz +
@@ -226,9 +248,9 @@ rows <- vapply(ap_meta$Origin, function(ap) {
 }, character(1))
 
 md <- c(
-  "# Heterogeneity of leakage gain across the 10 hub airports (2 h, clean model with rotation, validation May–Jun 2025)",
+  sprintf("# Heterogeneity of leakage gain across the 10 hub airports (2 h, clean model with rotation, %s)", EVAL_LABEL),
   "",
-  sprintf("Total validation flights: n = %s across %d origin airports. Paired 1-day block bootstrap (%d reps).",
+  sprintf("Total evaluation flights: n = %s across %d origin airports. Paired 1-day block bootstrap (%d reps).",
           format(nrow(wide), big.mark = ","), length(airports), B),
   "",
   "| Origin | Flights | Delay rate | Clean AP (LR / RF) | W − C (LR) | W − C (RF) | WO − C (LR) | WO − C (RF) |",
