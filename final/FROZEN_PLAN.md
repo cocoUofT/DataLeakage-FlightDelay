@@ -44,3 +44,7 @@ Not rerun on the test set: reporting-delay sensitivity, airport breakdown, all-f
 ## How to run
 
 `bash final/run_test_evaluation.sh` from the project root. Test-mode files go to `final/data/test/` (git-ignored) and `final/results_test/`.
+
+## Addendum, 2026-12-04 (after the test evaluation of 2026-12-01)
+
+Two robustness analyses were added to the test evaluation after this plan was written, so that the report can show them for the same period as the main results: the airport breakdown (`12_airport_heterogeneity.R`, from the saved 2 h test predictions, nothing refitted) and the reporting-delay sensitivity (`13_reporting_lag.R`, same models and settings as above, clean predictors rebuilt with the delay). Both follow the scripts written for the validation period, without any change of method. No choice in the plan above was changed, and no result of 2026-12-01 was recomputed. Because they were not in the plan, the report labels them as added afterwards. The all-flights sensitivity stays validation-only.
