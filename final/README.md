@@ -4,8 +4,8 @@ Question: how does a **clean** (leakage-free) model's performance depend on *whe
 and how much does information about the aircraft's previous legs (its rotation) add at each prediction time?
 
 Midway files are not changed; this folder only reads `data/processed/closed10/`, `config/`,
-`scripts/weather_decoder.R` and `proposal/scripts/metrics.R`. Validation only (train Jan–Apr 2025,
-validate May–Jun 2025); the Jul–Sep test period is untouched.
+`scripts/weather_decoder.R` and `proposal/scripts/metrics.R`. Development analysis: train Jan–Apr 2025, validate May–Jun 2025. The Jul–Sep 2025 test period was evaluated
+once, after the plan in `FROZEN_PLAN.md` was written (see "Test evaluation" below).
 
 ## Run (from the project root)
 
@@ -82,3 +82,27 @@ finally operated the flight; at long horizons the planned aircraft may differ, s
    sets), all-flights version kept as sensitivity. Still to do: same-day-legs-only sensitivity; 7-day-block
    bootstrap; exclude a flight from its own same-day count; use DepDelay for >22 h delays.
 5. Freeze all settings, refit on Jan-Jun, evaluate once on the Jul-Sep test period.
+
+## Test evaluation (frozen plan)
+
+`FROZEN_PLAN.md` lists every choice that was fixed before the test period (Jul–Sep 2025) was used. The same
+scripts run in a test mode, switched on by three environment variables (`R/final_helpers.R`): models are
+refitted on Jan–Jun 2025 and evaluated once on Jul–Sep 2025 (116,029 flights).
+
+```bash
+bash final/run_test_evaluation.sh        # about 1 hour on 4 cores
+```
+
+Test-mode intermediate files go to `final/data/test/` (git-ignored) and results to `final/results_test/`:
+`regular/leakage_horizon/` (leakage gain at every prediction time, with and without rotation),
+`regular/leakage_rotation/` (2 h figures), `regular/ablation/`, and `validation_vs_test.md` (validation and
+test results side by side, from `R/15_compare_validation_test.R`).
+
+Two robustness analyses were added to the test evaluation on 2026-12-04, after the frozen plan (see its
+addendum): `R/12_airport_heterogeneity.R` (leakage gain by origin airport; results in
+`regular/leakage_rotation/`) and `R/13_reporting_lag.R` (reporting-delay sensitivity for the clean model with
+rotation; results in `regular/reporting_lag/`; needs `R/02_features_by_horizon.R 120 lag=<wx>,<bts>` first).
+Both also exist for the validation period under `final/results/regular/`. The all-flights sensitivity is
+validation-only.
+
+The report source is `Report.qmd` (Quarto, PDF). Its main results are the test results.
