@@ -53,10 +53,7 @@ make_fig <- function(res, mt, ybar, n) {
     geom_blank(data = lims, aes(x = x), inherit.aes = FALSE) +
     scale_x_continuous(breaks = round(seq(-1, 1, by = 0.05), 10), expand = c(0, 0)) +
     scale_color_manual(values = c("#1b5fa8", "#2f8f5b")) +
-    labs(x = "Average precision", y = NULL, color = NULL, title = "Which legitimate information carries the clean model?",
-         caption = "Both panels share one scale (span 0.35 AP).",
-         subtitle = sprintf("Prediction 2 h before departure; regular-rotation flights, validation May–Jun 2025 (n = %s).",
-                            format(n, big.mark = ","))) +
+    labs(x = "Average precision", y = NULL, color = NULL) +   # no title: the report caption describes the figure
     theme_bw(base_size = 13) + theme(legend.position = "bottom", panel.grid.minor = element_blank(),
                                      strip.text = element_text(face = "bold"), panel.spacing = unit(1.5, "lines"),
                                      plot.margin = margin(8, 24, 8, 8))

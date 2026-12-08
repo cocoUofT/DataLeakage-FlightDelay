@@ -33,12 +33,10 @@ theme_viz <- theme_bw(base_size = 13, base_family = "serif") +
         strip.text = element_text(face = "bold", size = 12),
         strip.background = element_rect(fill = "#f7f7f7", color = "black", linewidth = 0.5),
         legend.position = "bottom", legend.title = element_blank(),
-        plot.title = element_text(hjust = 0.5, face = "bold", size = 14),
-        plot.subtitle = element_text(hjust = 0.5, size = 11, color = "#333333"),
         panel.border = element_rect(color = "black", linewidth = 0.8))
 
 # equal-span panels: weather panel starts at 0, operational panel starts just below its lowest CI bound
-leak_fig <- function(g, span, step, color_var, colors, subtitle, dodge = 0) {
+leak_fig <- function(g, span, step, color_var, colors, dodge = 0) {
   fig <- g %>% mutate(model = factor(MODEL_LABEL[model], levels = rev(MODEL_LABEL)),
                       leak = factor(LEAK_LABEL[leak], levels = LEAK_LABEL),
                       base = factor(BASE_LABEL[baseline], levels = BASE_LABEL))
@@ -56,15 +54,12 @@ leak_fig <- function(g, span, step, color_var, colors, subtitle, dodge = 0) {
     facet_wrap(~ leak, scales = "free_x", ncol = 2) +
     scale_x_continuous(breaks = round(seq(0, 1, by = step), 10), expand = c(0, 0)) +
     scale_color_manual(values = colors, breaks = names(colors), guide = if (color_var == "model") "none" else "legend") +
-    labs(x = "Apparent Gain in Average Precision (95% CI)", y = NULL,
-         title = "Apparent Performance Gain by Information Leakage Condition", subtitle = subtitle) +
+    labs(x = "Apparent Gain in Average Precision (95% CI)", y = NULL) +   # no title: the report caption describes the figure
     theme_viz + theme(panel.spacing.x = unit(2, "lines"), plot.margin = margin(10, 18, 10, 10))
 }
-sub_main <- sprintf("Clean model includes aircraft rotation; prediction 2 h before departure; %s (n = %s).", EVAL_LABEL, format(n, big.mark = ","))
 p1 <- leak_fig(g_all %>% filter(baseline == "rot"), span = SPAN_MAIN, step = 0.02, color_var = "model",
-               colors = setNames(c("#2a78d6", "#1baf7a"), MODEL_LABEL), subtitle = sub_main)
+               colors = setNames(c("#2a78d6", "#1baf7a"), MODEL_LABEL))
 ggsave(file.path(OUT, "fig_leakage_gain_main.png"), p1, width = 9.5, height = 3.8, dpi = 300, bg = "white")
-sub_both <- sprintf("Prediction 2 h before departure; regular-rotation flights, %s (n = %s).", EVAL_LABEL, format(n, big.mark = ","))
 p2 <- leak_fig(g_all, span = SPAN_BOTH, step = 0.05, color_var = "base", colors = setNames(c("#8c8b87", "#2a78d6"), BASE_LABEL),
-               subtitle = sub_both, dodge = 0.5)
+               dodge = 0.5)
 ggsave(file.path(OUT, "fig_leakage_gain_both.png"), p2, width = 10, height = 4.6, dpi = 270, bg = "white")

@@ -177,8 +177,6 @@ theme_viz <- theme_bw(base_size = 13, base_family = "serif") +
     strip.background = element_rect(fill = "#f7f7f7", color = "black", linewidth = 0.5),
     legend.position = "bottom",
     legend.title = element_blank(),
-    plot.title = element_text(hjust = 0.5, face = "bold", size = 14),
-    plot.subtitle = element_text(hjust = 0.5, size = 11, color = "#333333"),
     panel.border = element_rect(color = "black", linewidth = 0.8)
   )
 
@@ -214,13 +212,8 @@ p <- ggplot(fig_df, aes(x = ap_gain, y = Origin, color = model)) +
   scale_x_continuous(breaks = round(seq(-1, 1, by = STEP), 10), expand = c(0, 0)) +
   labs(
     x = "Apparent Gain in Average Precision (95% CI)",
-    y = "Origin Hub Airport",
-    title = "Apparent Leakage Gain Across the 10 U.S. Hub Airports",
-    subtitle = sprintf(
-      "Clean model includes rotation; prediction 2 h before departure; %s (total n = %s). Dotted = pooled gain. Both panels share one scale.",
-      EVAL_LABEL, format(nrow(wide), big.mark = ",")
-    )
-  ) +
+    y = "Origin Hub Airport"
+  ) +   # no title: the report caption describes the figure
   theme_viz +
   theme(panel.spacing.x = unit(1.8, "lines"), plot.margin = margin(10, 18, 10, 10))
 

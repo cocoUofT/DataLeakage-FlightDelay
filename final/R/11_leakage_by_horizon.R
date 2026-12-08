@@ -192,7 +192,7 @@ fig <- res %>% filter(metric == "AP", block_days == 1, baseline != "change") %>%
 # The hidden line is drawn fully transparent so that points sit at the same positions in both figures.
 pd <- position_dodge(width = 0.3)
 YMAX <- ceiling(max(fig$hi) * 20) / 20
-leak_plot <- function(show, title) {
+leak_plot <- function(show) {   # no title: the report caption describes the figure
   alpha_vals <- setNames(ifelse(names(BASE_LABEL) %in% show, 1, 0), BASE_LABEL)
   ggplot(fig, aes(x, estimate, color = base, group = base, alpha = base)) +
     geom_hline(yintercept = 0, color = "#8f8e88", linewidth = 0.4) +
@@ -202,16 +202,14 @@ leak_plot <- function(show, title) {
     scale_y_continuous(limits = c(0, YMAX), breaks = seq(0, 1, by = 0.1)) +
     scale_color_manual(values = setNames(c("#8c8b87", "#2a78d6"), BASE_LABEL), breaks = unname(BASE_LABEL[show])) +
     scale_alpha_manual(values = alpha_vals, guide = "none") +
-    labs(x = "Prediction time (before scheduled departure)", y = "Apparent AP gain (95% CI)", color = NULL, title = title,
-         subtitle = sprintf("Regular-rotation flights, %s (n = %s, same flights at every time). Leaked weather = weather at departure time.",
-                            EVAL_LABEL, format(length(yv), big.mark = ","))) +
+    labs(x = "Prediction time (before scheduled departure)", y = "Apparent AP gain (95% CI)", color = NULL) +
     theme_bw(base_size = 12) + theme(legend.position = "bottom", panel.grid.minor = element_blank(),
-                                     strip.text = element_text(face = "bold"), plot.title = element_text(face = "bold"))
+                                     strip.text = element_text(face = "bold"))
 }
 ggsave(file.path(OUT, "fig_leakage_by_horizon_main.png"),
-       leak_plot("rot", "Leakage gain by prediction time (clean model with aircraft rotation)"), width = 10.5, height = 7, dpi = 240, bg = "white")
+       leak_plot("rot"), width = 10.5, height = 7, dpi = 240, bg = "white")
 ggsave(file.path(OUT, "fig_leakage_by_horizon.png"),
-       leak_plot(c("base", "rot"), "Leakage gain by prediction time, with and without aircraft rotation in the clean model"),
+       leak_plot(c("base", "rot")),
        width = 10.5, height = 7, dpi = 240, bg = "white")
 
 f3 <- function(x) sprintf("%+.3f", x); f4 <- function(x) sprintf("%+.4f", x)
