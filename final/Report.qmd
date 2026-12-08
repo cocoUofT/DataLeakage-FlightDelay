@@ -70,13 +70,13 @@ The four information sets that we compare are listed in @tbl-sets. The clean set
 The rotation group (6 predictors) describes the aircraft's earlier flights of the day as they are known at the cutoff. We follow the tail number back for at most 8 flights or 36 hours. We then record whether the previous flight has landed, is in the air, or has not yet departed, as well as the latest known delay. We also project this delay forward through the remaining scheduled flights, assuming a minimum turnaround of 30 minutes, and record the scheduled turnaround time before our flight.
 
 | Set | Content | Known at the cutoff? |
-|:----|:--------|:---------------------|
+|:-----------------------|:---------------------------------------------------|:-----------------------|
 | C (clean) | Schedule, history, weather at the cutoff, rotation | Yes |
 | C without rotation | C without the six rotation predictors | Yes |
 | W (weather leak) | C, with the weather at departure time instead of at the cutoff | No |
 | WO (weather and operations leak) | W plus actual departure delay and taxi-out time | No |
 
-: Information sets. All sets are evaluated on the same flights. {#tbl-sets}
+: Information sets. All sets are evaluated on the same flights. {#tbl-sets tbl-colwidths="[24,52,24]"}
 
 In W, the weather predictors are taken from the latest report at or before scheduled departure. This is what a perfect forecast would give. Since a real forecast would be less accurate, the gain from W is an upper bound on what better weather information could add. WO adds two operational variables: the departure delay, which is the actual minus the scheduled departure time in minutes, and the taxi-out time, which is the number of minutes between leaving the gate and taking off. Both are known only after the flight has left. W and WO can be built with or without the rotation predictors.
 
@@ -134,13 +134,13 @@ The grey lines in @fig-horizon use the clean model without rotation. Against thi
 The comparison at two hours is presented in @tbl-rotation. Without rotation predictors, the leakage gains are 50 to 70 percent larger, for both models and both leaks. In terms of Brier score, the departure-information gain shrinks by 20 to 25 percent once rotation is added, while the small weather-leak gain does not shrink.
 
 | Contrast | Model | AP gain, without rotation | AP gain, with rotation | Change in AP gain | Change in Brier gain |
-|:---------|:------|------:|------:|:------|:------|
+|:---------|:-------|-------------:|-------------:|:------------------------|:----------------------------|
 | W − C | LR | 0.023 | 0.015 | −0.008 [−0.011, −0.005] | −0.0005 [−0.0007, −0.0004] |
 | W − C | RF | 0.017 | 0.010 | −0.007 [−0.010, −0.004] | −0.0002 [−0.0004, 0.0000] |
 | WO − C | LR | 0.503 | 0.336 | −0.167 [−0.177, −0.158] | 0.023 [0.021, 0.025] |
 | WO − C | RF | 0.430 | 0.263 | −0.167 [−0.178, −0.157] | 0.025 [0.024, 0.027] |
 
-: Leakage gain at two hours on the test period against the clean model without and with rotation, and the change (with minus without), with 95 percent intervals. A negative Brier gain means the leaky model is better, so a positive change means the gain becomes smaller. {#tbl-rotation}
+: Leakage gain at two hours on the test period against the clean model without and with rotation, and the change (with minus without), with 95 percent intervals. A negative Brier gain means the leaky model is better, so a positive change means the gain becomes smaller. {#tbl-rotation tbl-colwidths="[10,8,14,14,25,29]"}
 
 This shrinkage is not a ceiling effect. Adding rotation predictors to the leaky model with departure information does not change its AP, which is 0.917 with and without rotation for logistic regression. The departure delay already contains the rotation information, since a late inbound aircraft leads to a late departure. A clean model without rotation lacks this information, and the comparison therefore counts it as leakage.
 
@@ -155,7 +155,7 @@ To understand why the rotation predictors matter so much, we removed one group o
 @tbl-agree compares the main results on the validation and test periods. Our three conclusions hold in both periods: the weather-leak gain is small, the departure-information gain is large and shrinks towards departure, and both gains are larger against the clean model without rotation. The validation results at every prediction time are given in @tbl-a2.
 
 | Quantity at two hours | Model | Validation (May–June) | Test (July–September) |
-|:----------------------|:------|:-----------|:-----|
+|:-----------------------------------|:-------|:---------------------------|:---------------------------|
 | AP, clean model with rotation | LR | 0.604 | 0.581 |
 | | RF | 0.620 | 0.625 |
 | W − C, with rotation | LR | 0.015 [0.011, 0.020] | 0.015 [0.012, 0.018] |
@@ -167,7 +167,7 @@ To understand why the rotation predictors matter so much, we removed one group o
 | AP lost without rotation predictors | LR | 0.148 [0.136, 0.161] | 0.167 [0.158, 0.177] |
 | | RF | 0.151 [0.137, 0.166] | 0.164 [0.153, 0.175] |
 
-: Main results on the validation period (models fitted on January to April, 80,460 flights) and on the test period (models fitted on January to June, 116,029 flights), with 95 percent intervals. {#tbl-agree}
+: Main results on the validation period (models fitted on January to April, 80,460 flights) and on the test period (models fitted on January to June, 116,029 flights), with 95 percent intervals. {#tbl-agree tbl-colwidths="[36,8,28,28]"}
 
 We identify three differences between the two periods. First, the clean logistic regression is weaker on the test period (an AP of 0.581 compared with 0.604), so its departure-information gain is larger (0.336 compared with 0.310). Second, the weather-leak gain of the random forest is smaller on the test period (0.010 compared with 0.014 at two hours, and 0.027 compared with 0.043 at 12 hours). Third, on the test period, the logistic regression loses nothing without the history predictors and performs slightly better without the schedule predictors, whereas the validation losses were 0.023 and 0.004. This suggests that the carrier and airport effects it learns from January to June do not fully carry over to July to September. None of these differences changes a conclusion.
 
@@ -203,6 +203,8 @@ In addition, our evaluation has three limits. First, the validation period was u
 
 It is easy to build a flight-delay model that looks accurate, and harder to build one that could be used before the flight leaves. This paper measured the difference between the two on the same flights, with a fixed prediction time and paired intervals. On a test period that we used once, two hours before departure, leaked weather adds 0.010 to 0.015 AP, and leaked departure information adds 0.26 to 0.34 AP. These gains shrink as departure approaches, and they grow when the clean model leaves out the aircraft's earlier flights. The validation period leads to the same conclusions. We encourage studies that report the effect of leakage to state the prediction time and to compare against a clean model that uses all the information available at that time.
 
+\newpage
+
 # References {.unnumbered}
 
 Bureau of Transportation Statistics (2025). Reporting Carrier On-Time Performance (1987--present). U.S. Department of Transportation. Data for July 2024 to September 2025, accessed November 2026.
@@ -232,7 +234,7 @@ Wright, M. N. and Ziegler, A. (2017). ranger: A fast implementation of random fo
 # Appendix A. Leakage gain at every prediction time {.unnumbered}
 
 | Model | Time | W − C, with | WO − C, with | WO − C, without | Change in WO − C |
-|:------|:-----|:------------|:-------------|:----------------|:-----------------|
+|:------|:--------|:-------------------|:--------------------|:--------------------|:---------------------|
 | LR | 12 h | 0.051 [0.042, 0.059] | 0.534 [0.511, 0.555] | 0.562 [0.537, 0.583] | −0.028 [−0.031, −0.025] |
 | LR | 6 h | 0.039 [0.031, 0.047] | 0.491 [0.468, 0.510] | 0.542 [0.519, 0.563] | −0.052 [−0.056, −0.047] |
 | LR | 4 h | 0.028 [0.022, 0.034] | 0.435 [0.414, 0.455] | 0.531 [0.506, 0.552] | −0.096 [−0.103, −0.090] |
@@ -246,10 +248,10 @@ Wright, M. N. and Ziegler, A. (2017). ranger: A fast implementation of random fo
 | RF | 1 h | 0.005 [0.004, 0.006] | 0.233 [0.221, 0.247] | 0.417 [0.396, 0.438] | −0.184 [−0.195, −0.172] |
 | RF | 30 min | 0.003 [0.002, 0.004] | 0.204 [0.193, 0.217] | 0.410 [0.389, 0.431] | −0.205 [−0.217, −0.194] |
 
-: AP leakage gain by prediction time on the test period (July–September 2025), with 95 percent intervals (paired 1-day block bootstrap, 1,000 resamples). "With" and "without" refer to rotation predictors in the clean model. Change = WO − C gain with rotation minus WO − C gain without rotation. {#tbl-a1}
+: AP leakage gain by prediction time on the test period (July–September 2025), with 95 percent intervals (paired 1-day block bootstrap, 1,000 resamples). "With" and "without" refer to rotation predictors in the clean model. Change = WO − C gain with rotation minus WO − C gain without rotation. {#tbl-a1 tbl-colwidths="[7,9,20,21,21,22]"}
 
 | Model | Time | W − C, with | WO − C, with | WO − C, without | Change in WO − C |
-|:------|:-----|:------------|:-------------|:----------------|:-----------------|
+|:------|:--------|:-------------------|:--------------------|:--------------------|:---------------------|
 | LR | 12 h | 0.043 [0.031, 0.056] | 0.478 [0.455, 0.504] | 0.502 [0.478, 0.530] | −0.024 [−0.028, −0.021] |
 | LR | 6 h | 0.040 [0.029, 0.051] | 0.459 [0.441, 0.481] | 0.502 [0.480, 0.526] | −0.043 [−0.048, −0.036] |
 | LR | 4 h | 0.027 [0.020, 0.034] | 0.407 [0.388, 0.429] | 0.488 [0.463, 0.513] | −0.081 [−0.089, −0.073] |
@@ -263,7 +265,7 @@ Wright, M. N. and Ziegler, A. (2017). ranger: A fast implementation of random fo
 | RF | 1 h | 0.007 [0.006, 0.009] | 0.228 [0.216, 0.241] | 0.402 [0.378, 0.427] | −0.174 [−0.190, −0.159] |
 | RF | 30 min | 0.006 [0.005, 0.008] | 0.202 [0.191, 0.215] | 0.394 [0.370, 0.421] | −0.192 [−0.210, −0.176] |
 
-: AP leakage gain by prediction time on the validation period (May–June 2025, models fitted on January to April). The columns are the same as in @tbl-a1. {#tbl-a2}
+: AP leakage gain by prediction time on the validation period (May–June 2025, models fitted on January to April). The columns are the same as in @tbl-a1. {#tbl-a2 tbl-colwidths="[7,9,20,21,21,22]"}
 
 # Appendix B. Additional tables, figures and checks {.unnumbered}
 
@@ -272,34 +274,34 @@ Wright, M. N. and Ziegler, A. (2017). ranger: A fast implementation of random fo
 @tbl-b0 gives the number of flights at each exclusion step.
 
 | Step | January--June 2025 | July--September 2025 |
-|:-----|------:|------:|
+|:---------------------------------------------------------|--------------------:|--------------------:|
 | Flights between the 10 hubs | 237,138 | 122,896 |
 | Completed and not diverted | 234,307 | 120,739 |
 | Complete predictors at all six prediction times, and all leaked variables | 233,125 | 119,825 |
 | Regular rotations (no recorded aircraft swap) | 227,142 | 116,037 |
 | Carrier present in the training data | 227,142 | 116,029 |
 
-: Number of flights after each exclusion step. The last row is the sample used in every analysis. January--June is the training data for the test evaluation; in the development analysis it is split into 146,682 training flights (January--April) and 80,460 validation flights (May--June). {#tbl-b0}
+: Number of flights after each exclusion step. The last row is the sample used in every analysis. January--June is the training data for the test evaluation; in the development analysis it is split into 146,682 training flights (January--April) and 80,460 validation flights (May--June). {#tbl-b0 tbl-colwidths="[58,21,21]"}
 
 ## Grouped ablation {.unnumbered}
 
 @tbl-b2 gives the values shown in @fig-ablation.
 
 | Predictor group | LR loss | RF loss | LR alone | RF alone |
-|:----------------|:--------|:--------|------:|------:|
+|:---------------------|:------------------------|:------------------------|-------------:|-------------:|
 | Rotation | 0.167 [0.158, 0.177] | 0.164 [0.153, 0.175] | 0.541 | 0.576 |
 | History | −0.001 [−0.006, 0.004] | 0.005 [0.000, 0.011] | 0.386 | 0.423 |
 | Weather at the cutoff | 0.013 [0.010, 0.017] | 0.003 [0.001, 0.005] | 0.349 | 0.355 |
 | Schedule | −0.010 [−0.016, −0.004] | 0.007 [0.005, 0.009] | 0.370 | 0.394 |
 
-: Grouped ablation at 2 hours on the test period. Loss = AP of the clean model with rotation minus AP without the group, with 95% intervals. Alone = AP of a model with only that group. {#tbl-b2}
+: Grouped ablation at 2 hours on the test period. Loss = AP of the clean model with rotation minus AP without the group, with 95% intervals. Alone = AP of a model with only that group. {#tbl-b2 tbl-colwidths="[22,25,25,14,14]"}
 
 ## Reporting delays {.unnumbered}
 
 @tbl-b3 gives the reporting-delay results on the test period (@sec-res-robust). The weather, history and rotation predictors are rebuilt as if a weather report or a flight record became usable only after the delay. The clean, W and WO models with rotation are refitted on these predictors, so each leakage gain measures only the leaked variables. Under a delay, at most 162 of 343,171 flights have no complete weather report; their missing weather values are set to the training median. On the validation period, a 60-minute delay for both sources lowers clean AP by 0.053 (logistic regression) and 0.047 (random forest), and gives leakage gains of 0.019 (W − C) and 0.36 and 0.31 (WO − C).
 
 | Delay: weather / flight records | Model | Clean AP (change from no delay) | W − C | WO − C |
-|:------|:--|:------------|:-----------|:-----------|
+|:---------------|:------|:------------------------------|:----------------------|:----------------------|
 | None | LR | 0.581 | 0.015 [0.012, 0.018] | 0.336 [0.318, 0.353] |
 | 15 / 15 min | LR | 0.568 (−0.013 [−0.015, −0.011]) | 0.017 [0.013, 0.021] | 0.349 [0.330, 0.367] |
 | 30 / 30 min | LR | 0.555 (−0.027 [−0.030, −0.024]) | 0.019 [0.015, 0.023] | 0.363 [0.343, 0.382] |
@@ -313,7 +315,7 @@ Wright, M. N. and Ziegler, A. (2017). ranger: A fast implementation of random fo
 | 60 / 0 min | RF | 0.621 (−0.004 [−0.005, −0.003]) | 0.014 [0.011, 0.017] | 0.267 [0.253, 0.281] |
 | 0 / 60 min | RF | 0.585 (−0.040 [−0.043, −0.036]) | 0.011 [0.008, 0.013] | 0.301 [0.286, 0.318] |
 
-: Reporting-delay sensitivity at 2 hours on the test period, clean model with rotation, with 95% intervals. {#tbl-b3}
+: Reporting-delay sensitivity at 2 hours on the test period, clean model with rotation, with 95% intervals. {#tbl-b3 tbl-colwidths="[16,7,31,23,23]"}
 
 ## Origin airports {.unnumbered}
 
