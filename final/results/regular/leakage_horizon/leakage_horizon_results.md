@@ -1,6 +1,6 @@
 # Leakage gain by prediction time, with and without rotation (regular rotations, validation May–Jun 2025)
 
-n = 80,460 validation flights (delay rate 0.267), the same at every prediction time. Leaked weather = latest METAR at or before scheduled departure (≤ 120 min old). 95% CIs: 1-day block bootstrap, 1000 reps (7-day in contrasts.csv).
+n = 80,460 evaluation flights (delay rate 0.267), the same at every prediction time. Leaked weather = latest METAR at or before scheduled departure (≤ 120 min old). 95% CIs: 1-day block bootstrap, 1000 reps (7-day in contrasts.csv).
 
 ## AP by set
 
@@ -30,7 +30,7 @@ n = 80,460 validation flights (delay rate 0.267), the same at every prediction t
 
 ### AP, Logistic regression
 
-| Time | W − C midway | W − C with rotation | Change | WO − C midway | WO − C with rotation | Change |
+| Time | W − C without rotation | W − C with rotation | Change | WO − C without rotation | WO − C with rotation | Change |
 |---|---|---|---|---|---|---|
 | 12 h | +0.050 [+0.037, +0.063] | +0.043 [+0.031, +0.056] | -0.007 [-0.008, -0.005] | +0.502 [+0.478, +0.530] | +0.478 [+0.455, +0.504] | -0.024 [-0.028, -0.021] |
 | 6 h | +0.049 [+0.036, +0.061] | +0.040 [+0.029, +0.051] | -0.009 [-0.011, -0.006] | +0.502 [+0.480, +0.526] | +0.459 [+0.441, +0.481] | -0.043 [-0.048, -0.036] |
@@ -41,7 +41,7 @@ n = 80,460 validation flights (delay rate 0.267), the same at every prediction t
 
 ### AP, Random forest
 
-| Time | W − C midway | W − C with rotation | Change | WO − C midway | WO − C with rotation | Change |
+| Time | W − C without rotation | W − C with rotation | Change | WO − C without rotation | WO − C with rotation | Change |
 |---|---|---|---|---|---|---|
 | 12 h | +0.057 [+0.043, +0.072] | +0.043 [+0.031, +0.057] | -0.014 [-0.017, -0.010] | +0.480 [+0.456, +0.503] | +0.438 [+0.417, +0.458] | -0.042 [-0.047, -0.036] |
 | 6 h | +0.051 [+0.037, +0.065] | +0.035 [+0.025, +0.046] | -0.016 [-0.020, -0.012] | +0.463 [+0.441, +0.485] | +0.401 [+0.384, +0.419] | -0.062 [-0.069, -0.055] |
@@ -54,7 +54,7 @@ n = 80,460 validation flights (delay rate 0.267), the same at every prediction t
 
 ### Brier, Logistic regression
 
-| Time | W − C midway | W − C with rotation | Change | WO − C midway | WO − C with rotation | Change |
+| Time | W − C without rotation | W − C with rotation | Change | WO − C without rotation | WO − C with rotation | Change |
 |---|---|---|---|---|---|---|
 | 12 h | -0.0050 [-0.0069, -0.0034] | -0.0050 [-0.0069, -0.0034] | -0.0000 [-0.0001, +0.0000] | -0.119 [-0.125, -0.112] | -0.117 [-0.123, -0.110] | +0.002 [+0.002, +0.003] |
 | 6 h | -0.0053 [-0.0071, -0.0036] | -0.0054 [-0.0072, -0.0037] | -0.0001 [-0.0002, -0.0000] | -0.119 [-0.126, -0.113] | -0.115 [-0.122, -0.109] | +0.004 [+0.004, +0.005] |
@@ -65,7 +65,7 @@ n = 80,460 validation flights (delay rate 0.267), the same at every prediction t
 
 ### Brier, Random forest
 
-| Time | W − C midway | W − C with rotation | Change | WO − C midway | WO − C with rotation | Change |
+| Time | W − C without rotation | W − C with rotation | Change | WO − C without rotation | WO − C with rotation | Change |
 |---|---|---|---|---|---|---|
 | 12 h | -0.0051 [-0.0064, -0.0039] | -0.0047 [-0.0061, -0.0036] | +0.0004 [+0.0002, +0.0005] | -0.091 [-0.095, -0.086] | -0.085 [-0.090, -0.081] | +0.005 [+0.005, +0.006] |
 | 6 h | -0.0047 [-0.0061, -0.0035] | -0.0041 [-0.0053, -0.0029] | +0.0006 [+0.0004, +0.0009] | -0.089 [-0.094, -0.085] | -0.081 [-0.085, -0.077] | +0.008 [+0.007, +0.008] |
@@ -76,7 +76,7 @@ n = 80,460 validation flights (delay rate 0.267), the same at every prediction t
 
 ### Brier, Random forest (Platt-scaled)
 
-| Time | W − C midway | W − C with rotation | Change | WO − C midway | WO − C with rotation | Change |
+| Time | W − C without rotation | W − C with rotation | Change | WO − C without rotation | WO − C with rotation | Change |
 |---|---|---|---|---|---|---|
 | 12 h | -0.0066 [-0.0084, -0.0050] | -0.0058 [-0.0077, -0.0043] | +0.0007 [+0.0004, +0.0010] | -0.110 [-0.114, -0.105] | -0.105 [-0.109, -0.100] | +0.005 [+0.005, +0.005] |
 | 6 h | -0.0055 [-0.0073, -0.0038] | -0.0050 [-0.0067, -0.0034] | +0.0005 [+0.0002, +0.0008] | -0.107 [-0.113, -0.102] | -0.100 [-0.105, -0.095] | +0.008 [+0.007, +0.008] |
