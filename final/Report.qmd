@@ -321,7 +321,7 @@ Wright, M. N. and Ziegler, A. (2017). ranger: A fast implementation of random fo
 
 @fig-airports shows the leakage gains at 2 hours for each origin airport on the test period (@sec-res-robust). These are 10 subgroup comparisons with wide intervals, so the pattern is more reliable than the value for one airport. On the validation period the departure-information gain for logistic regression is between 0.25 (DFW) and 0.38 (LAX), and the weather-leak gain is again largest at MCO (0.051).
 
-![Leakage gain in AP at two hours before scheduled departure by origin airport on the test period (July to September 2025, n = 116,029 flights in total), against the clean model with rotation, with 95 percent intervals from the 1-day block bootstrap. Left: weather leak, AP(W) − AP(C); the dashed line marks zero. Right: weather and operations leak, AP(WO) − AP(C). Dotted lines: the gains for all airports together. Both panels use the same horizontal scale, with different starting points.](results_test/regular/leakage_rotation/fig_airport_heterogeneity.png){#fig-airports width=100%}
+![Leakage gain in AP at two hours before scheduled departure by origin airport on the test period (July to September 2025, n = 116,029 flights in total), against the clean model with rotation, with 95 percent intervals from the 1-day block bootstrap. Left: weather leak, AP(W) − AP(C). Right: weather and operations leak, AP(WO) − AP(C). Dotted lines: the gains for all airports together. Both panels use the same horizontal scale, with different starting points.](results_test/regular/leakage_rotation/fig_airport_heterogeneity.png){#fig-airports width=100%}
 
 ## Seven-day blocks {.unnumbered}
 
