@@ -15,6 +15,8 @@ format:
     number-sections: true
     colorlinks: true
     fig-pos: "H"
+bibliography: references.bib
+link-citations: true
 execute:
   echo: false
 ---
@@ -25,7 +27,7 @@ Flight-delay models often appear accurate because they use information that does
 
 # Introduction {#sec-intro}
 
-A prediction is only useful if it can be made before the event. A traveller, an airline, or an airport needs to know whether a flight will be late before it leaves, so a delay model should use only information that exists at that moment. Many published models do not follow this rule. For example, Schösser and Schönberger (2022) report that adding the actual departure delay raises the accuracy of their model from 69.5 percent to 89.9 percent, although the departure delay is known only after the plane has left the gate. Kaufman et al. (2012) call this problem leakage: a model uses information that it would not have when it is used in practice. Leakage makes a model look better than it is, and it can even change which method appears to be best (Kapoor and Narayanan 2023).
+A prediction is only useful if it can be made before the event. A traveller, an airline, or an airport needs to know whether a flight will be late before it leaves, so a delay model should use only information that exists at that moment. Many published models do not follow this rule. For example, @schosser2022 report that adding the actual departure delay raises the accuracy of their model from 69.5 percent to 89.9 percent, although the departure delay is known only after the plane has left the gate. @kaufman2012 call this problem leakage: a model uses information that it would not have when it is used in practice. Leakage makes a model look better than it is, and it can even change which method appears to be best [@kapoor2023].
 
 Although leakage is widely recognized, its size is rarely measured. Some studies use leaky variables without treating them as leakage, while others remove these variables by design. Neither approach tells us how much a leaky variable inflates performance, or whether that amount is the same in every setting.
 
@@ -45,13 +47,13 @@ The remainder of this paper is structured as follows. @sec-related reviews relat
 
 # Related work^[Our study does not replicate an earlier one, but share similar methodology and findings with some.] {#sec-related}
 
-Previous studies have dealt with the timing of information in flight-delay prediction in several ways, but none of them measures the leakage gain at a fixed prediction time. Some studies compare predictions made at different times before departure. They show that prediction error grows when a prediction is made earlier (Rebollo and Balakrishnan 2014; Mamdouh et al. 2023), and that the delay of the aircraft's previous flight is a strong predictor (Mamdouh et al. 2023). Other studies avoid leakage by design. They remove leaky variables before modeling but do not measure their effect (Shelke et al. 2026; Momtaz 2026), or they separate explanatory models from prediction models without comparing them on the same flights (Lemay and Bastin 2025). The study closest to ours is Schösser and Schönberger (2022). They compare a base model, a model with the previous flight's delay, and a model with the departure delay, and they describe when each feature becomes available. However, their three models do not share one prediction time, so the differences between them mix the effect of new information with the effect of predicting closer to departure. They also do not treat the departure delay as leakage. In addition, they use a 75:25 split that is not described as a split by time and report no confidence intervals.
+Previous studies have dealt with the timing of information in flight-delay prediction in several ways, but none of them measures the leakage gain at a fixed prediction time. Some studies compare predictions made at different times before departure. They show that prediction error grows when a prediction is made earlier [@rebollo2014; @mamdouh2023], and that the delay of the aircraft's previous flight is a strong predictor [@mamdouh2023]. Other studies avoid leakage by design. They remove leaky variables before modeling but do not measure their effect [@shelke2026; @momtaz2026], or they separate explanatory models from prediction models without comparing them on the same flights [@lemay2025]. The study closest to ours is @schosser2022. They compare a base model, a model with the previous flight's delay, and a model with the departure delay, and they describe when each feature becomes available. However, their three models do not share one prediction time, so the differences between them mix the effect of new information with the effect of predicting closer to departure. They also do not treat the departure delay as leakage. In addition, they use a 75:25 split that is not described as a split by time and report no confidence intervals.
 
 The value added by a variable depends on what the base model already contains. Our contribution is to apply this principle to leakage. We measure the leakage gain at six prediction times and against two clean predictor sets, with and without rotation. Each comparison uses the same flights and one fixed cutoff. We also split the data by time and report paired intervals.
 
 # Data {#sec-data}
 
-We use two public data sources. Flight records come from the Reporting Carrier On-Time Performance data of the U.S. Bureau of Transportation Statistics (BTS), which give the carrier, origin, destination, scheduled and actual times, delays, and aircraft tail number of each flight. Weather comes from airport weather reports (METAR), downloaded from the Iowa Environmental Mesonet. We use flights from January to September 2025. Flights from July to December 2024 are used only to compute historical delay rates.
+We use two public data sources. Flight records come from the Reporting Carrier On-Time Performance data of the U.S. Bureau of Transportation Statistics [BTS, -@bts2025], which give the carrier, origin, destination, scheduled and actual times, delays, and aircraft tail number of each flight. Weather comes from airport weather reports (METAR), downloaded from the Iowa Environmental Mesonet [-@iem2025]. We use flights from January to September 2025. Flights from July to December 2024 are used only to compute historical delay rates.
 
 Our study covers flights between 10 large U.S. hub airports: ATL, ORD, DFW, DEN, LAX, SFO, JFK, SEA, PHX, and MCO. A flight is included only if both its origin and its destination are in this set. This allows us to use the weather at both ends of each flight. The outcome is whether a flight arrives at least 15 minutes late (the BTS variable ArrDel15). We keep only completed flights that were not diverted, since only these flights have an arrival delay.
 
@@ -90,7 +92,7 @@ In W, the weather predictors are taken from the latest report at or before sched
 
 ## Models
 
-We use two different kinds of model so that our conclusions do not depend on one of them. The first is a logistic regression that uses all predictors without a penalty, with the scheduled hours entered as natural splines with 5 degrees of freedom. This model has no settings to tune. We also tried selecting predictors with the lasso on the validation period, but AP and the leakage gains changed by at most 0.003, so we kept all predictors. The second is a random forest of 500 probability trees (R package ranger; Wright and Ziegler 2017), with 3 candidate predictors per split and at least 300 flights per terminal node. We chose these settings once, based on validation AP for the clean model without rotation at two hours, and then kept them fixed for every information set, prediction time, and evaluation. As a result, the models that we compare differ only in the information they receive.
+We use two different kinds of model so that our conclusions do not depend on one of them. The first is a logistic regression that uses all predictors without a penalty, with the scheduled hours entered as natural splines with 5 degrees of freedom. This model has no settings to tune. We also tried selecting predictors with the lasso on the validation period, but AP and the leakage gains changed by at most 0.003, so we kept all predictors. The second is a random forest of 500 probability trees [R package ranger, @wright2017], with 3 candidate predictors per split and at least 300 flights per terminal node. We chose these settings once, based on validation AP for the clean model without rotation at two hours, and then kept them fixed for every information set, prediction time, and evaluation. As a result, the models that we compare differ only in the information they receive.
 
 ## Evaluation metrics
 
@@ -215,27 +217,8 @@ It is easy to build a flight-delay model that looks accurate, and harder to buil
 
 # References {.unnumbered}
 
-Bureau of Transportation Statistics (2025). Reporting Carrier On-Time Performance (1987--present). U.S. Department of Transportation. Data for July 2024 to September 2025, accessed November 2026.
-
-Iowa Environmental Mesonet (2025). ASOS/AWOS/METAR data download. Iowa State University. Reports for 10 airports, 31 December 2024 to 1 October 2025.
-
-Kapoor, S. and Narayanan, A. (2023). Leakage and the reproducibility crisis in machine-learning-based science. *Patterns*, 4(9), 100804. <https://doi.org/10.1016/j.patter.2023.100804>
-
-Kaufman, S., Rosset, S., Perlich, C. and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.
-
-Lemay, X. and Bastin, F. (2025). Prediction of airport on-time performance. arXiv:2601.00875.
-
-Mamdouh, M., Ezzat, M. and Hefny, H. A. (2023). A novel intelligent approach for flight delay prediction. *Journal of Big Data*, 10, 179. <https://doi.org/10.1186/s40537-023-00854-w>
-
-Momtaz, S. (2026). Does graph-aware context improve airport arrival-delay forecasting? A leakage-audited origin-day benchmark of U.S. flights with cross-hub transfer. In *ICAIW 2026: Workshops at the 9th International Conference on Applied Informatics*, CEUR Workshop Proceedings, Vol. 4290, 39--51.
-
-Rebollo, J. J. and Balakrishnan, H. (2014). Characterization and prediction of air traffic delays. *Transportation Research Part C: Emerging Technologies*, 44, 231--241. <https://doi.org/10.1016/j.trc.2014.04.007>
-
-Schösser, D. and Schönberger, J. (2022). On the performance of machine learning based flight delay prediction -- investigating the impact of short-term features. *Promet -- Traffic & Transportation*, 34(6), 825--838.
-
-Shelke, A. J., Shelke, R. J., Kamerkar, Y. M. and Hazarani, N. (2026). FlightSense: An end-to-end MLOps platform for real-time flight delay prediction via rotation-chain propagation features and agentic conversational AI. arXiv:2605.07364.
-
-Wright, M. N. and Ziegler, A. (2017). ranger: A fast implementation of random forests for high dimensional data in C++ and R. *Journal of Statistical Software*, 77(1), 1--17.
+::: {#refs}
+:::
 
 \newpage
 
