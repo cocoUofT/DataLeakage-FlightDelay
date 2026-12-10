@@ -6,6 +6,7 @@ author:
   - Kexin Liu
   - Xinnan Zhao
 date: "December 2026"
+thanks: "Code and saved results are available at <https://github.com/cocoUofT/DataLeakage-FlightDelay>."
 format:
   pdf:
     pdf-engine: xelatex
