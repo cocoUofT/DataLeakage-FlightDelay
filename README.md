@@ -113,7 +113,7 @@ quarto render final/Report.qmd
   evaluation, and compared the validation and test results. Checked the code, results, and methods of the
   final analyses. Prepared the presentation slides and speaking script, and wrote and revised the report.
   Organized the repository and the reproducibility materials.
-- **Xinnan Zhao:**
+- **Xinnan Zhao:** Contributed to the interpretation and review of experimental results. Prepared and refined the presentation slides and speaking scripts. Edited and revised the final report, refined the discussion of results, identified study limitations, and strengthened the conclusions. 
 
 ## Use of AI tools
 
