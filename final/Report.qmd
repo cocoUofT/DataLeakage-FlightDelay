@@ -16,6 +16,9 @@ format:
     number-sections: true
     colorlinks: true
     fig-pos: "H"
+    include-in-header:
+      text: |
+        \usepackage[font=small,labelfont=bf]{caption}
 bibliography: references.bib
 link-citations: true
 execute:
