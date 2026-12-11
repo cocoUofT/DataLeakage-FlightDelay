@@ -357,7 +357,7 @@ The random forest uses seed 924. Bootstrap resample $b$ uses seed $30000 + b$ fo
 
 # Appendix D. Contributions and use of AI tools {.unnumbered}
 
-- **Channing Liu:**
+- **Channing Liu:** Proposed adding the Brier score as a secondary metric to evaluate predicted probabilities alongside ranking performance. Conducted leakage tests comparing the clean and leaky models, and led the weather subgroup and origin-airport subgroup analyses to assess robustness across weather conditions and the 10 hub airports. Checked and verified the numerical outputs, tables, and figures across the validation and test evaluations. Contributed to preparing the presentation slides as well as drafting and revising the final report.
 - **Kexin Liu:** Proposed the original idea of measuring leakage from weather at departure time. Led the final study and designed the comparison across prediction times and clean models. Directed the construction of the rotation predictors and the removal of flights with aircraft swaps. Planned and ran the test evaluation, and compared the validation and test results. Checked the code, results, and methods of the final analyses. Prepared the presentation slides and speaking script, and wrote and revised the report. Organized the repository and the reproducibility materials.
 - **Xinnan Zhao:**
 
