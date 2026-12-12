@@ -22,7 +22,16 @@ format:
         \usepackage{colortbl}
         \newcommand{\lightrule}{\arrayrulecolor{black!25}\midrule[0.4pt]\arrayrulecolor{black}}
         \makeatletter
-        \AtBeginDocument{\renewenvironment{table}[1][]{\@float{table}[htbp]}{\end@float}}
+        \long\def\ltf@swallow#1\endlastfoot{}
+        \AtBeginDocument{%
+          \renewenvironment{longtable}[2][]{%
+            \begin{table}[htbp]\centering
+            \def\ltf@spec{#2}%
+            \let\ltf@tnl\tabularnewline
+            \def\tabularnewline{\let\tabularnewline\ltf@tnl\expandafter\tabular\expandafter{\ltf@spec}}%
+            \def\endfirsthead{\ltf@swallow}%
+          }{\bottomrule\endtabular\end{table}}%
+        }
         \makeatother
         \renewcommand{\topfraction}{0.9}
         \renewcommand{\bottomfraction}{0.8}
