@@ -15,12 +15,19 @@ format:
     geometry: margin=1in
     number-sections: true
     colorlinks: true
-    fig-pos: "H"
+    fig-pos: "htbp"
     include-in-header:
       text: |
         \usepackage[font=small,labelfont=bf]{caption}
         \usepackage{colortbl}
         \newcommand{\lightrule}{\arrayrulecolor{black!25}\midrule[0.4pt]\arrayrulecolor{black}}
+        \makeatletter
+        \AtBeginDocument{\renewenvironment{table}[1][]{\@float{table}[htbp]}{\end@float}}
+        \makeatother
+        \renewcommand{\topfraction}{0.9}
+        \renewcommand{\bottomfraction}{0.8}
+        \renewcommand{\textfraction}{0.08}
+        \renewcommand{\floatpagefraction}{0.85}
 bibliography: references.bib
 link-citations: true
 execute:
