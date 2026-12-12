@@ -114,90 +114,94 @@ We used the validation period to choose the random forest settings, the predicto
 
 # Results {#sec-results}
 
-All results in this section are our own. Unless stated otherwise, they come from the July to September test period (116,029 flights), with models fitted on the January to June data. Intervals are 95 percent intervals from the paired 1-day block bootstrap, and random forest Brier scores are computed after Platt scaling.
+All results in this section are our own. Unless stated otherwise, they come from the July to September test period (116,029 flights), with models fitted on the January to June data. We use 95% intervals from the paired 1-day block bootstrap, and random forest Brier scores are computed after Platt scaling.
 
 ## Leakage gain two hours before departure {#sec-res-2h}
 
-The AP and Brier score of each information set are presented in @tbl-ap. The clean model with rotation reaches an AP of 0.581 with logistic regression and 0.625 with the random forest, both far above the no-skill AP of 0.245.
+The AP and Brier score of each information set are presented in @tbl-ap. The clean model with rotation reaches an AP of 0.581 with logistic regression and 0.625 with the random forest, both far above the no-skill AP of 0.245. The rows without rotation are used in @sec-res-rotation.
 
-| Information set | LR AP | RF AP | LR Brier | RF Brier |
-|:----------------|------:|------:|---------:|---------:|
-| C without rotation | 0.414 | 0.461 | 0.175 | 0.173 |
-| W without rotation | 0.437 | 0.478 | 0.172 | 0.170 |
-| WO without rotation | 0.917 | 0.890 | 0.058 | 0.072 |
-| C (clean, with rotation) | 0.581 | 0.625 | 0.152 | 0.146 |
-| W with rotation | 0.596 | 0.635 | 0.148 | 0.144 |
-| WO with rotation | 0.917 | 0.887 | 0.058 | 0.071 |
+| Information set          | LR AP | RF AP | LR Brier | RF Brier |
+|:-------------------------|------:|------:|---------:|---------:|
+| C without rotation       | 0.414 | 0.461 |    0.175 |    0.173 |
+| W without rotation       | 0.437 | 0.478 |    0.172 |    0.170 |
+| WO without rotation      | 0.917 | 0.890 |    0.058 |    0.072 |
+| C (clean, with rotation) | 0.581 | 0.625 |    0.152 |    0.146 |
+| W with rotation          | 0.596 | 0.635 |    0.148 |    0.144 |
+| WO with rotation         | 0.917 | 0.887 |    0.058 |    0.071 |
 
 : AP and Brier score by information set at two hours, test period. Higher AP and lower Brier score are better. A constant prediction equal to the delay rate has a Brier score of 0.185. {#tbl-ap}
 
-@fig-leak2h shows the leakage gains against the clean model with rotation. Leaked weather adds 0.015 AP for logistic regression (interval 0.012 to 0.018) and 0.010 AP for the random forest (0.008 to 0.013). Both intervals exclude zero, so the gain is real, but it is small. Leaked departure information adds 0.336 AP (0.318 to 0.353) and 0.263 AP (0.249 to 0.277), respectively, which is more than 20 times the weather-leak gain. The Brier scores show the same pattern: leaked weather lowers the Brier score by 0.002 to 0.003, whereas leaked departure information lowers it by 0.094 for logistic regression and 0.075 for the random forest.
+@fig-leak2h shows the leakage gains against the clean model with rotation. Leaked weather adds 0.015 AP for logistic regression (interval 0.012 to 0.018) and 0.010 AP for the random forest (0.008 to 0.013). Both intervals exclude zero, which is evidence of a positive gain, but it is small. Adding the actual departure delay and taxi-out time to the leaked weather raises the gain to 0.336 AP (0.318 to 0.353) and 0.263 AP (0.249 to 0.277), respectively, which is more than 20 times the weather-leak gain. We call this the departure-information gain; it includes the small weather-leak gain, and the two operational variables alone account for 0.321 and 0.252 AP of it (@tbl-ap). The Brier scores show the same pattern: leaked weather lowers the Brier score by 0.002 to 0.003, whereas leaked departure information lowers it by 0.094 for logistic regression and 0.075 for the random forest.
 
 The weather-leak gain is small because the clean model already has the latest weather report, and the weather two hours later is usually similar. The departure-information gain is large because a flight that leaves late usually arrives late.
 
-![Leakage gain in AP at two hours before scheduled departure on the test period (July to September 2025, n = 116,029 flights), against the clean model with rotation. Points are estimates and bars are 95 percent intervals from the 1-day block bootstrap. Left: weather leak, AP(W) − AP(C); the dashed line marks zero. Right: weather and operations leak, AP(WO) − AP(C). Both panels use the same horizontal scale, with different starting points.](results_test/regular/leakage_rotation/fig_leakage_gain_main.png){#fig-leak2h width=95%}
+![Leakage gain in AP at two hours on the test period (n = 116,029), against the clean model with rotation, with 95% intervals. Left: weather leak, AP(W) − AP(C); the dashed line marks zero. Right: weather and operations leak, AP(WO) − AP(C). Both panels use the same horizontal scale, with different starting points.](results_test/regular/leakage_rotation/fig_leakage_gain_main.png){#fig-leak2h width="95%"}
 
 ## Leakage gain at different prediction times {#sec-res-time}
 
-@fig-horizon repeats this comparison at six prediction times, where the blue lines use the clean model with rotation. Both gains shrink as departure approaches. For logistic regression, the weather-leak gain falls from 0.051 AP at 12 hours to 0.015 at two hours and 0.004 at 30 minutes, while the departure-information gain falls from 0.534 to 0.336 and 0.279. The random forest follows the same pattern, with departure-information gains of 0.424, 0.263, and 0.204. All values and their intervals are given in @tbl-a1 in the appendix.
+@fig-horizon repeats this comparison at six prediction times, where the blue lines use the clean model with rotation. Both gains shrink as departure approaches. For logistic regression, the weather-leak gain falls from 0.051 AP at 12 hours to 0.015 at two hours and 0.004 at 30 minutes, while the departure-information gain falls from 0.534 to 0.336 and 0.279. The random forest follows the same pattern, with departure-information gains of 0.424, 0.263, and 0.204. These values and their intervals are given in @tbl-a1 in the appendix.
 
 The AP values themselves explain this pattern. The leaky model with departure information has almost the same AP at every prediction time (0.916 to 0.918 for logistic regression). The clean model, however, improves as departure approaches, from an AP of 0.382 at 12 hours to 0.639 at 30 minutes, because it knows more recent weather and more about the aircraft. Since the leakage gain is the gap between the two models, it shrinks.
 
-![Leakage gain in AP by prediction time on the test period (July to September 2025, n = 116,029 flights, the same flights at every prediction time), with 95 percent intervals from the 1-day block bootstrap. Top row: weather leak, AP(W) − AP(C), where the leaked weather is the weather at scheduled departure. Bottom row: weather and operations leak, AP(WO) − AP(C). Blue: clean model with rotation. Grey: clean model without rotation. All panels share the same vertical scale.](results_test/regular/leakage_horizon/fig_leakage_by_horizon.png){#fig-horizon width=88%}
+![Leakage gain in AP by prediction time on the test period (n = 116,029, the same flights at every prediction time), with 95% intervals. Top row: weather leak, AP(W) − AP(C). Bottom row: weather and operations leak, AP(WO) − AP(C). Blue: clean model with rotation. Grey: clean model without rotation. All panels share the same vertical scale.](results_test/regular/leakage_horizon/fig_leakage_by_horizon.png){#fig-horizon width="88%"}
 
 ## Leakage gain with and without rotation predictors {#sec-res-rotation}
 
-The grey lines in @fig-horizon use the clean model without rotation. Against this weaker model, the departure-information gain stays high at every prediction time: 0.562 at 12 hours, 0.503 at two hours, and 0.473 at 30 minutes for logistic regression. The difference between the two clean models also grows as departure approaches. For logistic regression, it is 0.028 AP at 12 hours, 0.167 at two hours, and 0.194 at 30 minutes. For the random forest, it is 0.038, 0.167, and 0.205. All of these intervals exclude zero. This is because the clean model without rotation improves little near departure (from an AP of 0.354 at 12 hours to 0.445 at 30 minutes), as most of the information that becomes available near departure is about the aircraft.
+The grey lines in @fig-horizon use the clean model without rotation. Against this weaker model, the departure-information gain stays high at every prediction time, falling only from 0.562 at 12 hours to 0.473 at 30 minutes for logistic regression. The gap between the grey and blue lines therefore grows as departure approaches, from 0.028 AP at 12 hours to 0.194 at 30 minutes for logistic regression, and from 0.038 to 0.205 for the random forest. All of these intervals exclude zero. The gap grows because the clean model without rotation improves little near departure (from an AP of 0.354 at 12 hours to 0.445 at 30 minutes): most of the information that becomes available near departure is about the aircraft.
 
-The comparison at two hours is presented in @tbl-rotation. Without rotation predictors, the leakage gains are 50 to 70 percent larger, for both models and both leaks. In terms of Brier score, the departure-information gain shrinks by 20 to 25 percent once rotation is added, while the small weather-leak gain does not shrink.
+The comparison at two hours is presented in @tbl-rotation. Without rotation predictors, the AP leakage gains are 50 to 70% larger, for both models and both leaks. In terms of Brier score, the departure-information gain shrinks by 20 to 25% once rotation is added, while the small weather-leak gain does not shrink.
 
-| Contrast | Model | AP gain, without rotation | AP gain, with rotation | Change in AP gain | Change in Brier gain |
-|:---------|:-------|-------------:|-------------:|:------------------------|:----------------------------|
-| W - C | LR | 0.023 | 0.015 | −0.008 [−0.011, −0.005] | −0.0005 [−0.0007, −0.0004] |
-| W - C | RF | 0.017 | 0.010 | −0.007 [−0.010, −0.004] | −0.0002 [−0.0004, 0.0000] |
-| WO − C | LR | 0.503 | 0.336 | −0.167 [−0.177, −0.158] | 0.023 [0.021, 0.025] |
-| WO − C | RF | 0.430 | 0.263 | −0.167 [−0.178, −0.157] | 0.025 [0.024, 0.027] |
+| Gain          | Model | Without rotation | With rotation |   Change \[95% interval\] |
+|:------------------|:-------|---------------:|-------------:|------------------------------------------:|
+| AP, W − C     | LR    |            0.023 |         0.015 | −0.008 \[−0.011, −0.005\] |
+| AP, W − C     | RF    |            0.017 |         0.010 | −0.007 \[−0.010, −0.004\] |
+| AP, WO − C    | LR    |            0.503 |         0.336 | −0.167 \[−0.177, −0.158\] |
+| AP, WO − C    | RF    |            0.430 |         0.263 | −0.167 \[−0.178, −0.157\] |
+| Brier, C − W  | LR    |           0.0028 |        0.0034 | 0.0005 \[0.0004, 0.0007\] |
+| Brier, C − W  | RF    |           0.0023 |        0.0024 | 0.00015 \[−0.00004, 0.00036\] |
+| Brier, C − WO | LR    |            0.117 |         0.094 | −0.023 \[−0.025, −0.021\] |
+| Brier, C − WO | RF    |            0.101 |         0.075 | −0.025 \[−0.027, −0.024\] |
 
-: Leakage gain at two hours on the test period against the clean model without and with rotation, and the change (with minus without), with 95 percent intervals. A negative Brier gain means the leaky model is better, so a positive change means the gain becomes smaller. {#tbl-rotation tbl-colwidths="[10,8,14,14,25,29]"}
+: Leakage gain at two hours on the test period against the clean model without and with rotation, and the change (with minus without). The Brier gain is the reduction in Brier score, so for both metrics a negative change means that the gain becomes smaller. {#tbl-rotation tbl-colwidths="[19,8,16,14,43]"}
 
-This shrinkage is not a ceiling effect. Adding rotation predictors to the leaky model with departure information does not change its AP, which is 0.917 with and without rotation for logistic regression. The departure delay already contains the rotation information, since a late inbound aircraft leads to a late departure. A clean model without rotation lacks this information, and the comparison therefore counts it as leakage.
+Adding rotation predictors improves the clean model considerably but has almost no effect on the leaky model with departure information, whose AP is 0.917 with and without rotation for logistic regression. This suggests that the departure delay captures much of the information in the rotation predictors, since a late inbound aircraft leads to a late departure. The measured leakage gain is therefore larger when the clean model excludes rotation predictors.
 
 ## Which clean predictors matter {#sec-res-ablation}
 
 To understand why the rotation predictors matter so much, we removed one group of predictors at a time from the clean model, and also fitted each group alone. The results are presented in @fig-ablation, with the values in @tbl-b2. Removing the rotation group costs 0.167 AP for logistic regression and 0.164 AP for the random forest, whereas removing any other group costs at most 0.013 AP. The rotation group alone reaches an AP of 0.541 and 0.576, which is more than the other three groups together (0.414 and 0.461). These losses measure what only one group provides. Because the groups overlap, a small loss does not mean that a group is useless.
 
-![Grouped ablation of the clean predictors at two hours before scheduled departure on the test period (July to September 2025, n = 116,029 flights). Left: AP lost when one predictor group is removed from the clean model with rotation, with 95 percent intervals from the 1-day block bootstrap; the dashed line marks zero. Right: AP of a model with only that group; the dotted line is the no-skill AP, which equals the delay rate (0.245). Both panels use the same horizontal scale, with different starting points.](results_test/regular/ablation/fig_ablation.png){#fig-ablation width=92%}
+![Grouped ablation of the clean predictors at two hours on the test period (n = 116,029). Left: AP lost when one predictor group is removed from the clean model with rotation, with 95% intervals; the dashed line marks zero. Right: AP of a model with only that group; the dotted line is the no-skill AP (0.245). Both panels use the same horizontal scale, with different starting points.](results_test/regular/ablation/fig_ablation.png){#fig-ablation width="92%"}
 
 ## Agreement between validation and test results {#sec-res-agree}
 
 @tbl-agree compares the main results on the validation and test periods. Our three conclusions hold in both periods: the weather-leak gain is small, the departure-information gain is large and shrinks towards departure, and both gains are larger against the clean model without rotation. The validation results at every prediction time are given in @tbl-a2.
 
 | Quantity at two hours | Model | Validation (May–June) | Test (July–September) |
-|:-----------------------------------|:-------|:---------------------------|:---------------------------|
+|:----------------------|:--------------|:----------------|:----------------|
 | AP, clean model with rotation | LR | 0.604 | 0.581 |
-| | RF | 0.620 | 0.625 |
-| W − C, with rotation | LR | 0.015 [0.011, 0.020] | 0.015 [0.012, 0.018] |
-| | RF | 0.014 [0.010, 0.018] | 0.010 [0.008, 0.013] |
-| WO − C, with rotation | LR | 0.310 [0.293, 0.328] | 0.336 [0.318, 0.353] |
-| | RF | 0.262 [0.249, 0.276] | 0.263 [0.249, 0.277] |
-| Change in WO − C with rotation | LR | −0.148 [−0.161, −0.136] | −0.167 [−0.177, −0.158] |
-| | RF | −0.156 [−0.170, −0.143] | −0.167 [−0.178, −0.157] |
-| AP lost without rotation predictors | LR | 0.148 [0.136, 0.161] | 0.167 [0.158, 0.177] |
-| | RF | 0.151 [0.137, 0.166] | 0.164 [0.153, 0.175] |
+|  | RF | 0.620 | 0.625 |
+| \lightrule W − C, with rotation | LR | 0.015 \[0.011, 0.020\] | 0.015 \[0.012, 0.018\] |
+|  | RF | 0.014 \[0.010, 0.018\] | 0.010 \[0.008, 0.013\] |
+| \lightrule WO − C, with rotation | LR | 0.310 \[0.293, 0.328\] | 0.336 \[0.318, 0.353\] |
+|  | RF | 0.262 \[0.249, 0.276\] | 0.263 \[0.249, 0.277\] |
+| \lightrule Change in WO − C | LR | −0.148 \[−0.161, −0.136\] | −0.167 \[−0.177, −0.158\] |
+|  | RF | −0.156 \[−0.170, −0.143\] | −0.167 \[−0.178, −0.157\] |
+| \lightrule AP lost without rotation | LR | 0.148 \[0.136, 0.161\] | 0.167 \[0.158, 0.177\] |
+|  | RF | 0.151 \[0.137, 0.166\] | 0.164 \[0.153, 0.175\] |
 
-: Main results on the validation period (models fitted on January to April, 80,460 flights) and on the test period (models fitted on January to June, 116,029 flights), with 95 percent intervals. {#tbl-agree tbl-colwidths="[36,8,28,28]"}
+: Main results at two hours on the validation and test periods, with 95% intervals. The change in WO − C is the gain with rotation minus the gain without. {#tbl-agree tbl-colwidths="[36,8,28,28]"}
 
 We identify three differences between the two periods. First, the clean logistic regression is weaker on the test period (an AP of 0.581 compared with 0.604), so its departure-information gain is larger (0.336 compared with 0.310). Second, the weather-leak gain of the random forest is smaller on the test period (0.010 compared with 0.014 at two hours, and 0.027 compared with 0.043 at 12 hours). Third, on the test period, the logistic regression loses nothing without the history predictors and performs slightly better without the schedule predictors, whereas the validation losses were 0.023 and 0.004. This suggests that the carrier and airport effects it learns from January to June do not fully carry over to July to September. None of these differences changes a conclusion.
 
 ## Robustness checks {#sec-res-robust}
 
-We tested how sensitive our results are to four of our choices. First, we assumed that information is available as soon as it happens. To test this, we rebuilt the weather, history, and rotation predictors as if weather reports and flight records only became usable after a delay, and refitted the clean and leaky models (@tbl-b3). With a delay of 60 minutes, clean AP falls by 0.052 for logistic regression and 0.044 for the random forest. Almost all of this loss comes from the flight records, on which the rotation predictors rely. The leakage gains become larger, because a delay weakens the clean model more than the leaky models. For logistic regression, the weather-leak gain rises from 0.015 to 0.021, and the departure-information gain from 0.336 to 0.388. Our main estimates, which assume no delay, are therefore conservative.
+We ran four robustness checks. The first two were added to the test evaluation after the main analysis was completed. First, we assumed that information is available as soon as it happens. To test this, we rebuilt the weather, history, and rotation predictors as if weather reports and flight records only became usable after a delay, and refitted the clean and leaky models (@tbl-b3). With a delay of 60 minutes, clean AP falls by 0.052 for logistic regression and 0.044 for the random forest. Almost all of this loss comes from the flight records, on which the rotation predictors rely. The leakage gains become larger, because a delay weakens the clean model more than the leaky models. For logistic regression, the weather-leak gain rises from 0.015 to 0.021, and the departure-information gain from 0.336 to 0.388. Our main estimates, which assume no delay, are therefore conservative.
 
 Second, we computed the gains at two hours separately for each origin airport (@fig-airports). At every airport, the departure-information gain is large and the weather-leak gain is small. For logistic regression, the departure-information gain ranges from 0.28 at DFW to 0.42 at JFK, and it is larger where the clean model is weaker: clean AP is 0.50 at JFK and 0.66 at DFW. The weather-leak gain is largest at MCO (0.048), and its interval includes zero only at SFO. The validation period shows the same pattern for both of these checks.
 
 Third, we repeated the bootstrap with blocks of 7 consecutive days. The intervals for the gains become wider (0.307 to 0.370 for the departure-information gain of logistic regression, compared with 0.318 to 0.353), while the intervals for the change with rotation stay almost the same (−0.180 to −0.156, compared with −0.177 to −0.158).
 
-Lastly, we examined the exclusion of aircraft swaps, on the validation period only. When swapped flights are included, the value of the rotation predictors is almost the same at two hours (0.156 AP compared with 0.148 for logistic regression), but it doubles at 12 hours (0.049 compared with 0.024). We did not repeat the leakage-gain analyses on all flights.
+Lastly, we examined the exclusion of detected aircraft swaps, on the validation period only. When swapped flights are included, the value of the rotation predictors is almost the same at two hours (0.156 AP compared with 0.148 for logistic regression), but it doubles at 12 hours (0.049 compared with 0.024). We did not repeat the leakage-gain analyses on all flights.
 
 # Discussion {#sec-discussion}
 
