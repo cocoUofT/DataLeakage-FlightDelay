@@ -179,6 +179,12 @@ mt <- bind_rows(lapply(HORIZONS, function(h) { P <- load_P(h)
     mutate(horizon = h, AP = vapply(key, function(k) average_precision(yv, P[, k]), 0),
            Brier = vapply(key, function(k) mean((P[, k] - yv)^2), 0)) %>% select(-key) }))
 write_csv(mt, file.path(OUT, "metrics.csv"))
+# calibration slope at 2 h, as in step 8 (1 = ideal; > 1 = probabilities too close to the middle)
+lg <- function(p) qlogis(pmin(pmax(p, 1e-4), 1 - 1e-4))
+P2 <- load_P(120)
+cs <- tibble(key = colnames(P2)) %>% separate(key, c("model", "set"), sep = "\\|", remove = FALSE) %>%
+  mutate(horizon = 120, slope = vapply(key, function(k) unname(coef(glm(yv ~ lg(P2[, k]), family = binomial()))[2]), 0)) %>% select(-key)
+write_csv(cs, file.path(OUT, "calibration_slopes.csv"))
 
 # figure: AP leakage gain by prediction time; rows = leak, columns = model; lines = clean baseline
 MODEL_LABEL <- c(lr = "Logistic regression", rf = "Random forest")
