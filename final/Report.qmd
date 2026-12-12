@@ -20,17 +20,20 @@ format:
       text: |
         \usepackage[font=small,labelfont=bf]{caption}
         \usepackage{colortbl}
+        \usepackage{float}
         \newcommand{\lightrule}{\arrayrulecolor{black!25}\midrule[0.4pt]\arrayrulecolor{black}}
         \makeatletter
         \long\def\ltf@swallow#1\endlastfoot{}
+        \def\ltfpos{htbp}
+        \newcommand{\tableshere}{\def\ltfpos{H}}
         \AtBeginDocument{%
           \renewenvironment{longtable}[2][]{%
-            \begin{table}[htbp]\centering
+            \expandafter\table\expandafter[\ltfpos]\centering
             \def\ltf@spec{#2}%
             \let\ltf@tnl\tabularnewline
             \def\tabularnewline{\let\tabularnewline\ltf@tnl\expandafter\tabular\expandafter{\ltf@spec}}%
             \def\endfirsthead{\ltf@swallow}%
-          }{\bottomrule\endtabular\end{table}}%
+          }{\bottomrule\endtabular\endtable}%
         }
         \makeatother
         \renewcommand{\topfraction}{0.9}
@@ -254,6 +257,8 @@ We recommend that future leakage studies specify the prediction time, define whi
 
 \newpage
 
+\tableshere
+
 # Appendix A. Leakage gain at every prediction time {.unnumbered}
 
 | Model | Time | W − C, with | WO − C, with | WO − C, without | Change in WO − C |
@@ -357,7 +362,7 @@ We recommend that future leakage studies specify the prediction time, define whi
 
 @fig-airports shows the leakage gains at 2 hours for each origin airport on the test period (@sec-res-robust). These are 10 subgroup comparisons with wide intervals, so the pattern is more reliable than the value for one airport. On the validation period the departure-information gain for logistic regression is between 0.25 (DFW) and 0.38 (LAX), and the weather-leak gain is again largest at MCO (0.051).
 
-![Leakage gain in AP at two hours by origin airport on the test period, against the clean model with rotation, with 95% intervals. Left: weather leak, AP(W) − AP(C). Right: weather and operations leak, AP(WO) − AP(C). Dotted lines: the gains for all airports together. Both panels use the same horizontal scale, with different starting points.](results_test/regular/leakage_rotation/fig_airport_heterogeneity.png){#fig-airports width="100%"}
+![Leakage gain in AP at two hours by origin airport on the test period, against the clean model with rotation, with 95% intervals. Left: weather leak, AP(W) − AP(C). Right: weather and operations leak, AP(WO) − AP(C). Dotted lines: the gains for all airports together. Both panels use the same horizontal scale, with different starting points.](results_test/regular/leakage_rotation/fig_airport_heterogeneity.png){#fig-airports width="100%" fig-pos="H"}
 
 ## Seven-day blocks {.unnumbered}
 
