@@ -29,7 +29,7 @@ All paths are under `final/`. "Test" outputs are in `results_test/regular/`, "va
 | Table 5 (validation next to test) | `R/15_compare_validation_test.R` | `results_test/validation_vs_test.md` |
 | Table 11 (reporting delays) | `R/13_reporting_lag.R` | `reporting_lag/lag_results.md` |
 | Figure 4 (origin airports) | `R/12_airport_heterogeneity.R` | `leakage_rotation/fig_airport_heterogeneity.png`, `leakage_rotation/airport_heterogeneity_results.md` |
-| Table 12 (random forest recalibration) | `R/11_leakage_by_horizon.R` (test), `R/08_rf_recalibration.R` (validation) | `leakage_horizon/metrics.csv`, `leakage_rotation/rf_recalibration_results.md` |
+| Table 12 (random forest recalibration) | `R/11_leakage_by_horizon.R` (test), `R/08_rf_recalibration.R` (validation) | `leakage_horizon/metrics.csv`, `leakage_horizon/calibration_slopes.csv`, `leakage_rotation/rf_recalibration_results.md` |
 
 Tables 2 and 9 of the report describe the information sets and the predictors; the predictor names are
 defined in `final/R/final_helpers.R`.
@@ -89,8 +89,8 @@ All commands run from the project root. The full list of commands for the valida
 bash final/run_test_evaluation.sh        # about one and a half hours on a laptop
 ```
 
-Settings and seeds: the random forest uses 500 trees, 3 candidate predictors per split, at least 300 flights
-per terminal node, and seed 924. Bootstrap replicate *b* (of 1000) uses seed 30000 + *b* for 1-day blocks and
+Settings and seeds: the random forest uses 500 trees, 3 candidate predictors per split, a minimum node size
+of 300 flights for splitting (`min.node.size`), and seed 924. Bootstrap replicate *b* (of 1000) uses seed 30000 + *b* for 1-day blocks and
 36000 + *b* for 7-day blocks. Intermediate files are written to `final/data/` (git-ignored).
 
 ### 4. Report
@@ -117,6 +117,7 @@ quarto render final/Report.qmd
 
 ## Use of AI tools
 
-We used Claude (Anthropic), an AI assistant, to help write and run R code for the final-study analyses, to
-search the literature, and to draft the presentation slides and the report. The team chose the research
-question and the design, checked the code and results, and is responsible for the content.
+We used Claude (Anthropic) and ChatGPT (OpenAI), two AI assistants. Both were used to help write and run R code 
+for the final-study analyses, to search the literature, and to draft the outline of the presentation slides and 
+this report, which the team then revised and rewrote. The team chose the research question and the design, checked 
+the code and results, and is responsible for the content.

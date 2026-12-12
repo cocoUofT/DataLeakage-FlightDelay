@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Frozen test-set evaluation (final/FROZEN_PLAN.md). Run from the project root. The same scripts as the
 # development analysis, switched to test mode by three environment variables (final/R/final_helpers.R):
-# train Jan-Jun 2025, evaluate once on Jul-Sep 2025. About 1 hour on 4 cores.
+# train Jan-Jun 2025, evaluate once on Jul-Sep 2025. About one and a half hours on a laptop.
 set -euo pipefail
 export FINAL_EVAL_SPLIT=test FINAL_DATA_DIR=final/data/test FINAL_RES_DIR=final/results_test
 H="720 360 240 120 60 30"
